@@ -62,3 +62,10 @@ export const authResetPasswordApi = async (
     data,
   });
 };
+
+export const authLogoutApi = async (): Promise<IApiResponse<void>> => {
+  return axiosRequest<void>({
+    method: 'POST',
+    endpoint: '/auth/logout',
+  });
+};

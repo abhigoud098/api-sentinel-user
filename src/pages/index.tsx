@@ -12,6 +12,11 @@ const Login = lazy(() => import('./Auth/Login'));
 const Signup = lazy(() => import('./Auth/Signup'));
 const ForgotPassword = lazy(() => import('./Auth/ForgotPassword'));
 const Dashboard = lazy(() => import('./Private/Dashboard'));
+const Monitors = lazy(() => import('./Private/Monitors'));
+const MonitorDetail = lazy(() => import('./Private/MonitorDetail'));
+const Incidents = lazy(() => import('./Private/Incidents'));
+const IncidentDetail = lazy(() => import('./Private/IncidentDetail'));
+const Notifications = lazy(() => import('./Private/Notifications'));
 const NotFound = lazy(() => import('./Public/NotFound'));
 const Profile = lazy(() => import('./Private/Profile'));
 const Setting = lazy(() => import('./Private/Setting'));
@@ -24,8 +29,13 @@ const Users = lazy(() => import('./Private/Users'));
 
 export default function Pages() {
   return (
-    // TODO: add custom loader
-    <Suspense fallback={<div>loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#f6f8fb] text-sm text-gray-500">
+          Loading...
+        </div>
+      }
+    >
       <Routes>
         {/* Public Routes */}
         <Route element={<MainLayout />}>
@@ -50,8 +60,13 @@ export default function Pages() {
         <Route element={<PrivateRoutes />}>
           {/* Dashboard Routes */}
           <Route element={<DashboardLayout />}>
-            <Route path={ROUTES.DASHBOARD} index element={<Dashboard />} />
-            <Route path={ROUTES.USERS} index element={<Users />} />
+            <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
+            <Route path={ROUTES.MONITORS} element={<Monitors />} />
+            <Route path={ROUTES.MONITOR_DETAIL} element={<MonitorDetail />} />
+            <Route path={ROUTES.INCIDENTS} element={<Incidents />} />
+            <Route path={ROUTES.INCIDENT_DETAIL} element={<IncidentDetail />} />
+            <Route path={ROUTES.NOTIFICATIONS} element={<Notifications />} />
+            <Route path={ROUTES.USERS} element={<Users />} />
           </Route>
 
           {/* Setting Route */}

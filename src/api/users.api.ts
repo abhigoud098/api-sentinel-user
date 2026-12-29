@@ -10,3 +10,9 @@ export async function fetchUsersApi(): Promise<IApiResponse<IUser[]>> {
     endpoint: '/users',
   });
 }
+
+export async function fetchMeApi(): Promise<IApiResponse<IUser>> {
+  return await axiosRequest<IUser>({
+    endpoint: '/users/me',
+  });
+}
