@@ -1,5 +1,4 @@
 import type {
-  IApiResponse,
   IAuthForgotPasswordReq,
   IAuthForgotPasswordRes,
   IAuthLoginReq,
@@ -11,61 +10,28 @@ import type {
   IAuthSignupReq,
   IAuthSignupRes,
 } from '@/interface';
-import { axiosRequest } from '@/services';
+import { request } from './sentinel';
 
-export const authLoginApi = async (
-  data: IAuthLoginReq
-): Promise<IApiResponse<IAuthLoginRes>> => {
-  return axiosRequest<IAuthLoginRes>({
-    method: 'POST',
-    endpoint: '/auth/login',
-    data,
-  });
-};
+export const authLoginApi = (data: IAuthLoginReq): Promise<IAuthLoginRes> =>
+  request<IAuthLoginRes>('POST', '/auth/login', { data });
 
-export const authSignupApi = async (
-  data: IAuthSignupReq
-): Promise<IApiResponse<IAuthSignupRes>> => {
-  return axiosRequest<IAuthSignupRes>({
-    method: 'POST',
-    endpoint: '/auth/register',
-    data,
-  });
-};
+export const authSignupApi = (data: IAuthSignupReq): Promise<IAuthSignupRes> =>
+  request<IAuthSignupRes>('POST', '/auth/register', { data });
 
-export const authSendCodeApi = async (
+export const authSendCodeApi = (
   data: IAuthSendCodeReq
-): Promise<IApiResponse<IAuthSendCodeRes>> => {
-  return axiosRequest<IAuthSendCodeRes>({
-    method: 'POST',
-    endpoint: '/auth/send-code',
-    data,
-  });
-};
+): Promise<IAuthSendCodeRes> =>
+  request<IAuthSendCodeRes>('POST', '/auth/send-code', { data });
 
-export const authForgotPasswordApi = async (
+export const authForgotPasswordApi = (
   data: IAuthForgotPasswordReq
-): Promise<IApiResponse<IAuthForgotPasswordRes>> => {
-  return axiosRequest<IAuthForgotPasswordRes>({
-    method: 'POST',
-    endpoint: '/auth/forgot-password',
-    data,
-  });
-};
+): Promise<IAuthForgotPasswordRes> =>
+  request<IAuthForgotPasswordRes>('POST', '/auth/forgot-password', { data });
 
-export const authResetPasswordApi = async (
+export const authResetPasswordApi = (
   data: IAuthResetPasswordReq
-): Promise<IApiResponse<IAuthResetPasswordRes>> => {
-  return axiosRequest<IAuthResetPasswordRes>({
-    method: 'POST',
-    endpoint: '/auth/reset-password',
-    data,
-  });
-};
+): Promise<IAuthResetPasswordRes> =>
+  request<IAuthResetPasswordRes>('POST', '/auth/reset-password', { data });
 
-export const authLogoutApi = async (): Promise<IApiResponse<void>> => {
-  return axiosRequest<void>({
-    method: 'POST',
-    endpoint: '/auth/logout',
-  });
-};
+export const authLogoutApi = (): Promise<{ status: 'success' }> =>
+  request<{ status: 'success' }>('POST', '/auth/session/logout');

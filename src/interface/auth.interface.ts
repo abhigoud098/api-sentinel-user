@@ -6,19 +6,20 @@ export interface IAuthLoginReq {
 }
 
 export interface IAuthLoginRes {
-  accessToken: string;
+  expiresIn: number;
   type: string;
 }
 
 export interface IAuthSignupReq {
-  username: string;
+  firstname: string;
+  lastname: string;
   email: string;
   password: string;
-  dialCode: string;
-  mobile: string;
+  dialCode?: string;
+  mobile?: string;
   country: string;
   emailVerificationCode: string;
-  mobileVerificationCode: string;
+  mobileVerificationCode?: string;
 }
 
 export type IAuthSignupRes = IAuthLoginRes;
@@ -30,12 +31,7 @@ export interface IAuthSendCodeReq {
   type: 'register';
 }
 
-export interface IAuthSendCodeRes {
-  mobile?: string;
-  email?: string;
-  country?: string;
-  type: 'register';
-}
+export type IAuthSendCodeRes = IAuthForgotPasswordRes;
 
 export interface IAuthForgotPasswordReq {
   email?: string;
@@ -59,10 +55,5 @@ export interface IAuthResetPasswordReq {
 }
 
 export interface IAuthResetPasswordRes {
-  email: {
-    sentAt: string;
-    timeout: number;
-    attempt: number;
-    maxAttempt: number;
-  };
+  status: 'success';
 }

@@ -1,179 +1,261 @@
-import { type JSX } from 'react';
-import { useParams } from 'react-router-dom';
-import { MOCK_MONITORS } from '../Dashboard';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useQueryClient, useMutation } from '@tanstack/react-query';
+import { api } from '@/api/sentinel';
+import { queryKeys } from '@/lib/queryKeys';
+import type { Monitor, Check } from '@/api/contracts';
+import {
+  useMonitor,
+  updateMonitor,
+  row,
+  useChecks,
+  latency,
+} from '@/hooks/useMonitors';
+import { Skeleton, Stats, Missing } from '@/components/Monitoring';
+import Controls from '@/components/Monitoring/Controls';
+import Chart from '@/components/Monitoring/Chart';
+import History from '@/components/Monitoring/History';
+import StatusBadge, { type StatusValue } from '@/components/Base/StatusBadge';
+import RelativeTime from '@/components/Base/RelativeTime';
+import ErrorState from '@/components/Base/ErrorState';
+import RefreshIndicator from '@/components/Base/RefreshIndicator';
+import { formatLatency } from '@/utils/format.utils';
+import { ApiError } from '@/utils/api-error.utils';
 
-const RESPONSE_SERIES = [180, 220, 150, 270, 195, 240, 410, 210, 250, 620, 820];
-
-const RECENT_CHECKS = [
-  { time: '10:32', result: 'Failed', code: '—', response: '5000 ms', error: 'Request timed out' },
-  { time: '10:31', result: 'Failed', code: '503', response: '1210 ms', error: 'Expected 200-299' },
-  { time: '10:30', result: 'Failed', code: '503', response: '980 ms', error: 'Expected 200-299' },
-  { time: '10:29', result: 'Passed', code: '200', response: '188 ms', error: '—' },
-];
-
-function ResponseLineChart({ data }: { data: number[] }) {
-  const width = 900;
-  const height = 220;
-  const padX = 16;
-  const padY = 24;
-  const max = Math.max(...data, 1);
-  const stepX = (width - padX * 2) / Math.max(data.length - 1, 1);
-
-  const points = data
-    .map((val, i) => {
-      const x = padX + i * stepX;
-      const y = height - padY - (val / max) * (height - padY * 2);
-      return `${x},${y}`;
-    })
-    .join(' ');
-
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="h-56 w-full"
-      preserveAspectRatio="none"
-    >
-      {/* Subtle horizontal gridlines */}
-      {[0.25, 0.5, 0.75].map((ratio) => (
-        <line
-          key={ratio}
-          x1={padX}
-          x2={width - padX}
-          y1={height * ratio}
-          y2={height * ratio}
-          stroke="#e5e7eb"
-          strokeWidth="1"
-        />
-      ))}
-      <polyline
-        fill="none"
-        stroke="#1d5bbf"
-        strokeWidth="3"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        points={points}
-      />
-    </svg>
-  );
+function toBadgeStatus(status: string): StatusValue {
+  if (status === 'Up') return 'UP';
+  if (status === 'Down') return 'DOWN';
+  if (status === 'Paused') return 'PAUSED';
+  return 'PENDING';
 }
 
-export default function MonitorDetail(): JSX.Element {
-  const { id } = useParams<{ id: string }>();
-  const monitor =
-    MOCK_MONITORS.find((m) => m.id === id) ?? MOCK_MONITORS[0];
+export default function MonitorDetail() {
+  const { id } = useParams();
+  const query = useMonitor(id);
 
-  const statusColor =
-    monitor.status === 'Up'
-      ? 'text-[#15803d]'
-      : monitor.status === 'Down'
-        ? 'text-[#b91c1c]'
-        : 'text-[#a16207]';
+  if (query.isLoading) return <Skeleton />;
+  if (query.error) {
+    if (query.error instanceof ApiError && query.error.statusCode === 404) {
+      return <Missing />;
+    }
+    return (
+      <ErrorState
+        title="Couldn’t load monitor"
+        error={query.error}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
+  if (!query.data) return <Missing />;
+
+  return <View key={id} record={query.data} isRefreshing={query.isFetching} />;
+}
+
+function View({
+  record,
+  isRefreshing,
+}: {
+  record: Monitor;
+  isRefreshing: boolean;
+}) {
+  const m = row(record);
+  const checks = useChecks(m.id);
+  const client = useQueryClient();
+  const [until, setUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const remaining = Math.max(0, Math.ceil((until - now) / 1000));
+
+  useEffect(() => {
+    if (remaining > 0) {
+      const timer = setTimeout(() => setNow(Date.now()), 500);
+      return () => clearTimeout(timer);
+    }
+  }, [remaining, now]);
+
+  const run = useMutation({
+    mutationFn: () => api.checkNow(record.id),
+    retry: false,
+    onMutate: () => {
+      setUntil(Date.now() + 10000);
+      setNow(Date.now());
+    },
+    onSuccess: ({ monitor, check }) => {
+      updateMonitor(client, m.id, monitor);
+      void client.cancelQueries({ queryKey: queryKeys.checks(m.id) });
+      client.setQueryData<Check[]>(queryKeys.checks(m.id, 1), (old = []) =>
+        [check, ...old.filter((c) => c.id !== check.id)].slice(0, 20)
+      );
+    },
+    onSettled: () => {
+      setNow(Date.now());
+      setUntil(Date.now() + 10000);
+    },
+  });
+
+  const checkList = checks.data ?? [];
+  const latestCheck = checkList[0];
+  const visibleRunError =
+    run.error instanceof ApiError && run.error.type === 'cancelled'
+      ? null
+      : run.error;
 
   return (
-    <div>
-      {/* Header */}
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight text-[#0f172a]">
-          {monitor.name}
-        </h1>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="rounded-lg bg-[#1d5bbf] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#184da3]"
-          >
-            Check now
-          </button>
-          <button
-            type="button"
-            className="rounded-lg border border-[#d1d5db] bg-white px-4 py-2 text-sm font-medium text-[#1d5bbf] hover:bg-[#f8fafc]"
-          >
-            Pause
-          </button>
-          <button
-            type="button"
-            className="rounded-lg border border-[#d1d5db] bg-white px-4 py-2 text-sm font-medium text-[#1d5bbf] hover:bg-[#f8fafc]"
-          >
-            Edit
-          </button>
+    <>
+      <header className="heading between detailTitle">
+        <div>
+          <div className="crumb">
+            <Link to="/monitors">Monitors</Link> / {m.name}
+          </div>
+          <h1 className="flex flex-wrap items-center gap-3">
+            <span>{m.name}</span>
+            <StatusBadge status={toBadgeStatus(m.status)} />
+            <RefreshIndicator active={isRefreshing || checks.isFetching} />
+          </h1>
+          <code>
+            {m.method} {m.url}
+          </code>
         </div>
-      </div>
+        <div className="actions flex-wrap">
+          <button
+            className="btn primary"
+            disabled={!record.isActive || run.isPending || remaining > 0}
+            onClick={() => run.mutate()}
+          >
+            {run.isPending
+              ? 'Checking...'
+              : remaining > 0
+                ? 'Check in ' + remaining + 's'
+                : 'Check now'}
+          </button>
+          <Controls m={m} mode="detail" />
+        </div>
+      </header>
 
-      <p className="mb-6 text-sm text-[#64748b]">
-        {monitor.method} {monitor.url}, every 60 seconds
-      </p>
+      {visibleRunError && (
+        <div role="alert" className="alert">
+          {visibleRunError.message}
+        </div>
+      )}
+      {run.data && (
+        <div
+          role="status"
+          className={'alert ' + (run.data.check.success ? 'success' : '')}
+        >
+          Manual check{' '}
+          {run.data.check.success
+            ? 'passed'
+            : (run.data.check.errorType ?? 'failed')}{' '}
+          · {run.data.check.statusCode ?? 'No response'} ·{' '}
+          {latency(run.data.check)}
+        </div>
+      )}
+      {!record.isActive && (
+        <div className="alert warning">
+          Checks are paused. Resume monitoring to run a check.
+        </div>
+      )}
 
-      {/* KPI Cards */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-[#e5e7eb] bg-white px-5 py-4">
-          <p className="text-xs font-medium text-[#64748b]">Status</p>
-          <p className={`mt-1 text-2xl font-bold ${statusColor}`}>
-            {monitor.status}
+      <Stats
+        items={[
+          [
+            'Latest response',
+            latestCheck ? formatLatency(latestCheck.responseTimeMs) : 'No data',
+          ],
+          [
+            'Consecutive failures',
+            `${record.consecutiveFailures}/${m.threshold}`,
+          ],
+          ['Recent checks', checkList.length],
+          ['Last checked', record.lastCheckedAt ? 'Recorded' : 'No data'],
+          [
+            'Next check',
+            record.isActive && record.nextCheckAt ? 'Scheduled' : 'Paused',
+          ],
+        ]}
+      />
+
+      <section className="panel pad stack">
+        <div className="between">
+          <h2>Recent check status</h2>
+          <div className="flex items-center gap-3 text-xs text-gray-600 dark:text-gray-400">
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500" aria-hidden="true" />
+              Success
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-red-500" aria-hidden="true" />
+              Failed
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-gray-300 dark:bg-gray-700" aria-hidden="true" />
+              No data
+            </span>
+          </div>
+        </div>
+        {checkList.length === 0 ? (
+          <p className="text-sm text-gray-600 dark:text-gray-400">No data</p>
+        ) : (
+          <div className="flex h-6 gap-1" role="img" aria-label="Recent check status history">
+            {[...checkList].reverse().map((c) => (
+              <div
+                key={c.id}
+                title={`${new Date(c.checkedAt).toLocaleString()} · ${c.success ? 'Success' : (c.errorType ?? 'Failed')} · ${formatLatency(c.responseTimeMs)}`}
+                className={`flex-1 rounded-sm ${
+                  c.success
+                    ? 'bg-emerald-500'
+                    : 'bg-red-500'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {checkList.length > 0 ? (
+        <Chart checks={checkList} />
+      ) : (
+        <section className="panel pad">
+          <h2>Response time</h2>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+            No data
           </p>
-        </div>
-        <div className="rounded-xl border border-[#e5e7eb] bg-white px-5 py-4">
-          <p className="text-xs font-medium text-[#64748b]">Uptime, 24 hours</p>
-          <p className="mt-1 text-2xl font-bold text-[#0f172a]">98.2%</p>
-        </div>
-        <div className="rounded-xl border border-[#e5e7eb] bg-white px-5 py-4">
-          <p className="text-xs font-medium text-[#64748b]">
-            Failures in a row
+        </section>
+      )}
+
+      <div className="columns align">
+        <History id={m.id} />
+        <section className="panel pad config">
+          <h2>Configuration</h2>
+          {[
+            ['Method', m.method],
+            ['Interval', record.intervalSeconds + ' seconds'],
+            ['Timeout', m.timeout + ' ms'],
+            ['Success status', m.low + '–' + m.high],
+            ['Failure threshold', m.threshold + ' in a row'],
+            ['Created', m.created],
+          ].map(([k, v]) => (
+            <p key={k} className="between">
+              {k}
+              <span>{v}</span>
+            </p>
+          ))}
+          <p className="between">
+            Last checked
+            <span>
+              <RelativeTime value={record.lastCheckedAt} />
+            </span>
           </p>
-          <p className="mt-1 text-2xl font-bold text-[#b91c1c]">3</p>
-        </div>
+          {record.isActive && record.nextCheckAt && (
+            <p className="between">
+              Next check
+              <span>
+                <RelativeTime value={record.nextCheckAt} />
+              </span>
+            </p>
+          )}
+        </section>
       </div>
-
-      {/* Response time chart */}
-      <div className="mb-6 rounded-xl border border-[#e5e7eb] bg-white p-6">
-        <h2 className="mb-4 text-base font-semibold text-[#0f172a]">
-          Response time, last 24 hours
-        </h2>
-        <ResponseLineChart data={RESPONSE_SERIES} />
-      </div>
-
-      {/* Recent checks table */}
-      <div className="rounded-xl border border-[#e5e7eb] bg-white">
-        <div className="border-b border-[#f1f5f9] px-6 py-4">
-          <h2 className="text-base font-semibold text-[#0f172a]">
-            Recent checks
-          </h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-[#e5e7eb] text-xs font-medium text-[#64748b]">
-                <th className="px-6 py-3">Time</th>
-                <th className="px-4 py-3">Result</th>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Response</th>
-                <th className="px-6 py-3">Error</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#f1f5f9]">
-              {RECENT_CHECKS.map((check, i) => (
-                <tr key={i} className="hover:bg-[#f8fafc]">
-                  <td className="px-6 py-3.5 text-[#334155]">{check.time}</td>
-                  <td className="px-4 py-3.5">
-                    <span
-                      className={`font-semibold ${
-                        check.result === 'Passed'
-                          ? 'text-[#15803d]'
-                          : 'text-[#b91c1c]'
-                      }`}
-                    >
-                      {check.result}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 text-[#334155]">{check.code}</td>
-                  <td className="px-4 py-3.5 text-[#334155]">
-                    {check.response}
-                  </td>
-                  <td className="px-6 py-3.5 text-[#475569]">{check.error}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }

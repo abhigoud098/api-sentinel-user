@@ -77,3 +77,349 @@
 body {
   margin: 0;
 }
+
+.brand,
+.brand:hover,
+.brand:focus {
+  text-decoration: none;
+}
+
+/* ==========================================================================
+   API Sentinel — Modern SaaS Design System (Light & Dark)
+   ========================================================================== */
+:root {
+  --saas-bg: #f8fafc;
+  --saas-surface: #ffffff;
+  --saas-surface-muted: #f1f5f9;
+  --saas-border: #e2e8f0;
+  --saas-border-strong: #cbd5e1;
+  --saas-text: #0f172a;
+  --saas-text-muted: #475569;
+  --saas-text-subtle: #64748b;
+  --saas-accent: #2563eb;
+  --saas-accent-hover: #1d4ed8;
+  --saas-accent-soft: #eff6ff;
+  --saas-green: #059669;
+  --saas-green-soft: #ecfdf5;
+  --saas-red: #dc2626;
+  --saas-red-soft: #fef2f2;
+  --saas-amber: #d97706;
+  --saas-amber-soft: #fffbeb;
+  --saas-shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  --saas-shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08);
+  --saas-radius: 10px;
+}
+
+html.dark {
+  --saas-bg: #0b1120;
+  --saas-surface: #111827;
+  --saas-surface-muted: #1e293b;
+  --saas-border: #1e293b;
+  --saas-border-strong: #334155;
+  --saas-text: #f8fafc;
+  --saas-text-muted: #cbd5e1;
+  --saas-text-subtle: #94a3b8;
+  --saas-accent: #3b82f6;
+  --saas-accent-hover: #2563eb;
+  --saas-accent-soft: rgb(59 130 246 / 0.14);
+  --saas-green: #10b981;
+  --saas-green-soft: rgb(16 185 129 / 0.14);
+  --saas-red: #f87171;
+  --saas-red-soft: rgb(239 68 68 / 0.14);
+  --saas-amber: #fbbf24;
+  --saas-amber-soft: rgb(245 158 11 / 0.14);
+  --saas-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --saas-shadow-md: 0 8px 24px -4px rgb(0 0 0 / 0.45);
+}
+
+html,
+body {
+  background-color: var(--saas-bg);
+  color: var(--saas-text);
+  font-family: "Inter Variable", "Inter", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sentinel.shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--saas-bg);
+  color: var(--saas-text);
+}
+
+.sentinel.shell aside {
+  width: 248px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.125rem;
+  background: var(--saas-surface);
+  border-right: 1px solid var(--saas-border);
+  transition: width 160ms ease;
+}
+
+.sentinel.shell aside nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.sentinel.shell aside nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--saas-text-muted);
+  text-decoration: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.sentinel.shell aside nav a:hover {
+  background: var(--saas-surface-muted);
+  color: var(--saas-text);
+}
+
+.sentinel.shell aside nav a.active {
+  background: var(--saas-accent-soft);
+  color: var(--saas-accent);
+  font-weight: 600;
+}
+
+.sentinel.shell aside footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--saas-border);
+  font-size: 0.8125rem;
+  color: var(--saas-text-subtle);
+}
+
+.sentinel.shell aside footer strong {
+  color: var(--saas-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sentinel.shell aside footer button {
+  align-self: flex-start;
+  font-weight: 500;
+  color: var(--saas-text-muted);
+  cursor: pointer;
+}
+
+.sentinel.shell aside footer button:hover {
+  color: var(--saas-red);
+}
+
+.workspace {
+  flex: 1;
+  min-width: 0;
+  padding: 1.5rem 2rem 3rem;
+  max-width: 1360px;
+}
+
+@media (max-width: 767px) {
+  .sentinel.shell {
+    flex-direction: column;
+  }
+  .sentinel.shell aside {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--saas-border);
+  }
+  .sentinel.shell aside:not(.expanded) nav,
+  .sentinel.shell aside:not(.expanded) footer {
+    display: none;
+  }
+  .workspace {
+    padding: 1rem 1rem 2.5rem;
+  }
+}
+
+.panel {
+  background: var(--saas-surface);
+  border: 1px solid var(--saas-border);
+  border-radius: var(--saas-radius);
+  box-shadow: var(--saas-shadow-sm);
+}
+
+.panel.pad {
+  padding: 1.25rem;
+}
+
+.heading {
+  margin-bottom: 1.25rem;
+  gap: 1rem;
+}
+
+.heading h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--saas-text);
+}
+
+.heading p {
+  font-size: 0.875rem;
+  color: var(--saas-text-subtle);
+  margin-top: 0.15rem;
+}
+
+.crumb {
+  font-size: 0.75rem;
+  color: var(--saas-text-subtle);
+  margin-bottom: 0.35rem;
+}
+
+.crumb a {
+  color: var(--saas-text-muted);
+  text-decoration: none;
+}
+
+.crumb a:hover {
+  color: var(--saas-accent);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--saas-border-strong);
+  background: var(--saas-surface);
+  color: var(--saas-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--saas-shadow-sm);
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--saas-surface-muted);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn.tiny {
+  padding: 0.32rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+.btn.primary {
+  background: var(--saas-accent);
+  border-color: var(--saas-accent);
+  color: #ffffff;
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: var(--saas-accent-hover);
+  border-color: var(--saas-accent-hover);
+}
+
+.btn.danger,
+.btn.confirm {
+  background: var(--saas-red-soft);
+  border-color: var(--saas-red);
+  color: var(--saas-red);
+}
+
+.btn.danger:hover:not(:disabled),
+.btn.confirm:hover:not(:disabled) {
+  background: var(--saas-red);
+  color: #ffffff;
+}
+
+.alert {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--saas-red);
+  background: var(--saas-red-soft);
+  color: var(--saas-red);
+  font-size: 0.875rem;
+}
+
+.alert.info {
+  border-color: var(--saas-accent);
+  background: var(--saas-accent-soft);
+  color: var(--saas-text);
+}
+
+.alert.warning {
+  border-color: var(--saas-amber);
+  background: var(--saas-amber-soft);
+  color: var(--saas-amber);
+}
+
+.alert.success {
+  border-color: var(--saas-green);
+  background: var(--saas-green-soft);
+  color: var(--saas-green);
+}
+
+.sentinel input:not([type='checkbox']):not([type='radio']),
+.sentinel select,
+.sentinel textarea {
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--saas-border-strong);
+  background: var(--saas-surface);
+  color: var(--saas-text);
+  font-size: 0.875rem;
+}
+
+.sentinel input:focus,
+.sentinel select:focus,
+.sentinel textarea:focus {
+  outline: 2px solid var(--saas-accent);
+  outline-offset: 1px;
+  border-color: var(--saas-accent);
+}
+
+.sentinel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.sentinel th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--saas-text-subtle);
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--saas-border);
+  background: var(--saas-surface-muted);
+}
+
+.sentinel td {
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--saas-border);
+  color: var(--saas-text);
+}
+
+.sentinel tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sentinel tbody tr:hover td {
+  background: var(--saas-surface-muted);
+}

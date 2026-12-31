@@ -1,10 +1,7 @@
-import { Outlet } from "react-router-dom";
-import type { JSX } from "react";
-
-export default function MainLayout(): JSX.Element {
+﻿import { Outlet } from 'react-router-dom';
+export default function MainLayout() {
   return (
-    <div>
-      <div>Main Layout</div>
+    <div className="sentinel">
       <Outlet />
     </div>
   );

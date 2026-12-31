@@ -1,4 +1,7 @@
 export const ROUTES = {
+  STATUS: '/status',
+  NEW_MONITOR: '/monitors/new',
+  EDIT_MONITOR: '/monitors/:id/edit',
   ABOUT: '/about',
   CONTACT_US: '/contact-us',
   DASHBOARD: '/dashboard',
@@ -13,7 +16,10 @@ export const ROUTES = {
   PRIVACY_POLICY: '/privacy-policy',
   PROFILE: '/profile',
   SETTING: '/setting',
+  SETTINGS: '/settings',
   SIGNUP: '/signup',
   TERMS_CONDITION: '/terms-condition',
   USERS: '/users',
+  ANALYTICS: '/analytics',
+  STATUS_PAGES: '/status-pages',
 };

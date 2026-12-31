@@ -17,7 +17,7 @@ import {
   Signup Form Config
 */
 
-export const signupFormConfig: IFieldConfig[] = [
+export const signupFormConfig = [
   createTextField({
     name: 'firstname',
     label: 'First Name',
@@ -76,14 +76,14 @@ export const signupFormConfig: IFieldConfig[] = [
     name: 'terms',
     label: 'I accept the Terms & Conditions',
   }),
-];
+] satisfies IFieldConfig[];
 
 /////////////////////////////////////////////////////////
 /*
   Login Form Config
 */
 
-export const loginFormConfig: IFieldConfig[] = [
+export const loginFormConfig = [
   createEmailField({
     name: 'email',
     label: 'Email',
@@ -94,4 +94,4 @@ export const loginFormConfig: IFieldConfig[] = [
     label: 'Password',
     placeholder: 'Enter password',
   }),
-];
+] satisfies IFieldConfig[];

@@ -1,10 +1,11 @@
 import { ROUTES } from '@/constants';
 import { useAuth } from '@/hooks/useAuth';
 import type { JSX } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
 export default function PrivateRoutes(): JSX.Element {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { pathname, search } = useLocation();
+  const { userType, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -14,5 +15,22 @@ export default function PrivateRoutes(): JSX.Element {
     );
   }
 
-  return isAuthenticated ? <Outlet /> : <Navigate to={ROUTES.LOGIN} replace />;
+  if (
+    isAuthenticated &&
+    userType === 'admin' &&
+    pathname !== ROUTES.USERS &&
+    pathname !== ROUTES.PROFILE
+  )
+    return <Navigate to={ROUTES.USERS} replace />;
+  if (isAuthenticated && userType !== 'admin' && pathname === ROUTES.USERS)
+    return <Navigate to={ROUTES.DASHBOARD} replace />;
+  return isAuthenticated ? (
+    <Outlet />
+  ) : (
+    <Navigate
+      to={ROUTES.LOGIN}
+      replace
+      state={{ from: `${pathname}${search}` }}
+    />
+  );
 }

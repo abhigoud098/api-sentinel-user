@@ -56,8 +56,9 @@ export interface IFormDatepickerConfig extends IBaseField<string> {
   maxDate?: Date;
 }
 
-export interface IFormMobileConfig
-  extends IBaseField<{ code: string; number: string }> {
+type MobileValue = { code: string; number: string };
+
+export interface IFormMobileConfig extends IBaseField<MobileValue> {
   type: 'mobile';
   placeholder?: string;
 }
@@ -71,12 +72,20 @@ export type IFieldConfig =
   | IFormDatepickerConfig
   | IFormMobileConfig;
 
-type FormDataFromConfig<T extends { name: string; type: FieldType }[]> = {
-  [K in T[number] as K['type'] extends 'mobile'
-    ? K['name']
-    : K['name']]: K['type'] extends 'mobile'
-    ? { code: string; number: string }
-    : string;
+type FieldValue<Field extends IFieldConfig> = Field extends IFormMobileConfig
+  ? MobileValue
+  : Field extends IFormCheckboxConfig
+    ? boolean
+    : Field extends IFormDatepickerConfig
+      ? Date | null
+      : Field extends IFormSelectConfig
+        ? true extends Field['multiple']
+          ? string | string[]
+          : string
+        : string;
+
+export type FormDataFromConfig<T extends readonly IFieldConfig[]> = {
+  [Field in T[number] as Field['name']]: FieldValue<Field>;
 };
 
 export type ISignupFormSubmitData = FormDataFromConfig<typeof signupFormConfig>;

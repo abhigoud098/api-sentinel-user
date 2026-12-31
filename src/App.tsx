@@ -3,6 +3,8 @@ import React, { useEffect } from "react";
 import Pages from "./pages";
 import { useThemeStore } from "./stores";
 import { applyTheme } from "./utils/theme.utils";
+import OfflineBanner from "./components/Base/OfflineBanner";
+import SessionNotice from "./components/Base/SessionNotice";
 
 function App() {
   const { theme } = useThemeStore();
@@ -13,6 +15,8 @@ function App() {
 
   return (
     <React.Fragment>
+      <OfflineBanner />
+      <SessionNotice />
       <BrowserRouter>
         <Pages />
       </BrowserRouter>

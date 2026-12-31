@@ -1,97 +1,94 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
+import { useStore } from 'zustand';
 import Cookies from 'js-cookie';
 import { AuthContext } from '@/context/AuthContext';
 import { authLogoutApi } from '@/api/auth.api';
-import { fetchMeApi } from '@/api/users.api';
-import type { IUser } from '@/interface';
+import { api } from '@/api/sentinel';
+import { session, clearSession } from '@/stores/session';
+import client, { finishRefresh } from '@/lib/axios';
+import type { Session } from '@/api/contracts';
 
+async function profile(type: string, generation: number) {
+  if (type !== 'user' && type !== 'admin') return false;
+  try {
+    const user = await (type === 'admin' ? api.admin() : api.me());
+    if (!user?.id || generation !== session.getState().generation) return false;
+    session.setState({ user, role: type, loading: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function login(type: string) {
+  clearSession();
+  return profile(type, session.getState().generation);
+}
+async function refreshUser() {
+  const { role, generation } = session.getState();
+  if (role) await profile(role, generation);
+}
+async function logout() {
+  clearSession();
+  await finishRefresh();
+  try {
+    await authLogoutApi();
+  } catch {
+    session.setState({
+      notice:
+        'Could not end the server session. Reconnect and sign out again before leaving this device.',
+    });
+  }
+}
+async function restore() {
+  Cookies.remove('authToken');
+  Cookies.remove('userType');
+  const { generation } = session.getState();
+  const google =
+    !!sessionStorage.getItem('google-return') && location.pathname === '/';
+  sessionStorage.removeItem('google-return');
+  let ok = false;
+  try {
+    const { data } = await client.get<Pick<Session, 'type'>>('/auth/session');
+    if (generation === session.getState().generation)
+      ok = await profile(data.type, generation);
+  } catch {
+    // A signed-out browser has no session to restore.
+  } finally {
+    if (generation === session.getState().generation)
+      session.setState({ loading: false });
+    if (google) {
+      history.replaceState(
+        null,
+        '',
+        ok ? '/dashboard' : '/login?google=failed'
+      );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
+  }
+}
+let bootstrap: Promise<void> | undefined;
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [user, setUser] = useState<IUser | null>(null);
-  const [userType, setUserType] = useState<string | null>(null);
-
-  const refreshUser = useCallback(async () => {
-    const res = await fetchMeApi();
-    if (res.success && res.data) {
-      setUser(res.data);
-      setIsAuthenticated(true);
-      setUserType(Cookies.get('userType') || null);
-    } else {
-      setUser(null);
-      setIsAuthenticated(false);
-      setUserType(null);
-    }
-  }, []);
-
+  const { user, role, loading } = useStore(session);
   useEffect(() => {
-    let active = true;
-    const initAuth = async () => {
-      try {
-        const res = await fetchMeApi();
-        if (!active) return;
-        if (res.success && res.data) {
-          setUser(res.data);
-          setIsAuthenticated(true);
-          setUserType(Cookies.get('userType') || null);
-        } else {
-          setUser(null);
-          setIsAuthenticated(false);
-          setUserType(null);
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    };
-    initAuth();
-    return () => {
-      active = false;
-    };
+    bootstrap ??= restore();
   }, []);
-
-  const login = (token: string, type: string) => {
-    Cookies.set('authToken', token, {
-      expires: 7,
-      sameSite: 'lax',
-    });
-    Cookies.set('userType', type, {
-      expires: 7,
-      sameSite: 'lax',
-    });
-    setIsAuthenticated(true);
-    setUserType(type);
-    void refreshUser();
-  };
-
-  const logout = async () => {
-    try {
-      await authLogoutApi();
-    } finally {
-      Cookies.remove('authToken');
-      Cookies.remove('userType');
-      setUser(null);
-      setIsAuthenticated(false);
-      setUserType(null);
-    }
-  };
-
   return (
     <AuthContext.Provider
       value={{
-        isAuthenticated,
-        isLoading,
+        isAuthenticated: !!user,
+        isLoading: loading,
         user,
         login,
         logout,
         refreshUser,
-        userType,
+        userType: role,
       }}
     >
       {children}
     </AuthContext.Provider>
   );
 };
-
 export default AuthProvider;

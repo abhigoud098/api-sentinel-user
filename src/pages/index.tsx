@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { ROUTES } from '../constants';
 import AuthLayout from '../layout/AuthLayout';
 import MainLayout from '../layout/MainLayout';
@@ -7,7 +7,8 @@ import DashboardLayout from '../layout/DashboardLayout';
 import SettingLayout from '../layout/SettingLayout';
 import PrivateRoutes from './Private';
 
-// Lazy load components
+const StatusPage = lazy(() => import('./Public/StatusPage'));
+const MonitorForm = lazy(() => import('./Private/MonitorForm'));
 const Login = lazy(() => import('./Auth/Login'));
 const Signup = lazy(() => import('./Auth/Signup'));
 const ForgotPassword = lazy(() => import('./Auth/ForgotPassword'));
@@ -31,7 +32,13 @@ export default function Pages() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#f6f8fb] text-sm text-gray-500">
+        <div
+          className="flex min-h-screen items-center justify-center text-sm"
+          style={{
+            backgroundColor: 'var(--color-background)',
+            color: 'var(--color-text)',
+          }}
+        >
           Loading...
         </div>
       }
@@ -39,6 +46,7 @@ export default function Pages() {
       <Routes>
         {/* Public Routes */}
         <Route element={<MainLayout />}>
+          <Route path={ROUTES.STATUS} element={<StatusPage />} />
           <Route path={ROUTES.LANDING} element={<Landing />} />
           <Route path={ROUTES.ABOUT} element={<About />} />
           <Route path={ROUTES.CONTACT_US} element={<ContactUs />} />
@@ -60,19 +68,25 @@ export default function Pages() {
         <Route element={<PrivateRoutes />}>
           {/* Dashboard Routes */}
           <Route element={<DashboardLayout />}>
+            <Route path={ROUTES.NEW_MONITOR} element={<MonitorForm />} />
+            <Route path={ROUTES.EDIT_MONITOR} element={<MonitorForm />} />
             <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
             <Route path={ROUTES.MONITORS} element={<Monitors />} />
             <Route path={ROUTES.MONITOR_DETAIL} element={<MonitorDetail />} />
             <Route path={ROUTES.INCIDENTS} element={<Incidents />} />
             <Route path={ROUTES.INCIDENT_DETAIL} element={<IncidentDetail />} />
             <Route path={ROUTES.NOTIFICATIONS} element={<Notifications />} />
+            <Route path={ROUTES.PROFILE} element={<Profile />} />
             <Route path={ROUTES.USERS} element={<Users />} />
           </Route>
 
           {/* Setting Route */}
           <Route element={<SettingLayout />}>
-            <Route path={ROUTES.PROFILE} element={<Profile />} />
-            <Route path={ROUTES.SETTING} element={<Setting />} />
+            <Route
+              path={ROUTES.SETTING}
+              element={<Navigate to={ROUTES.SETTINGS} replace />}
+            />
+            <Route path={ROUTES.SETTINGS} element={<Setting />} />
           </Route>
         </Route>
 

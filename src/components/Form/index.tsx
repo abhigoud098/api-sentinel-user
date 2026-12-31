@@ -1,10 +1,5 @@
-import {
-  useForm,
-  type FieldError,
-  type FieldValues,
-  type SubmitHandler,
-} from 'react-hook-form';
-import type { IFieldConfig, IFormDatepickerConfig } from '@/interface';
+import { useForm, type FieldValues, type SubmitHandler } from 'react-hook-form';
+import type { FormDataFromConfig, IFieldConfig } from '@/interface';
 import FormSelect from '@/components/Form/FormSelect';
 import FormInput from '@/components/Form/FormInput';
 import FormTextarea from '@/components/Form/FormTextarea';
@@ -16,9 +11,9 @@ import CustomButton, {
 import FormDatepicker from '@/components/Form/FormDatePicker';
 import FormMobile from './FormMobile';
 
-interface IFormProps {
-  fields: IFieldConfig[];
-  onSubmit: SubmitHandler<FieldValues>;
+interface IFormProps<T extends readonly IFieldConfig[]> {
+  fields: T;
+  onSubmit: SubmitHandler<FormDataFromConfig<T>>;
   width?: 'max-w-md';
   button?: {
     variant?: ICustomButtonProps['variant'];
@@ -26,7 +21,7 @@ interface IFormProps {
   };
 }
 
-export default function Form({
+export default function Form<const T extends readonly IFieldConfig[]>({
   fields,
   onSubmit,
   width = 'max-w-md',
@@ -34,14 +29,15 @@ export default function Form({
     variant: 'primary',
     label: 'Submit',
   },
-}: IFormProps) {
-  const {
-    control,
-    handleSubmit,
-    formState: { errors },
-  } = useForm();
+}: IFormProps<T>) {
+  const { control, handleSubmit, getFieldState, formState } = useForm<
+    FieldValues,
+    unknown,
+    FormDataFromConfig<T>
+  >();
 
   const renderField = (field: IFieldConfig) => {
+    const { error } = getFieldState(field.name, formState);
     switch (field.type) {
       case 'select':
         return (
@@ -49,7 +45,7 @@ export default function Form({
             key={field.name}
             field={field}
             control={control}
-            error={errors[field.name] as FieldError}
+            error={error}
           />
         );
       case 'textarea':
@@ -58,7 +54,7 @@ export default function Form({
             key={field.name}
             field={field}
             control={control}
-            error={errors[field.name] as FieldError}
+            error={error}
           />
         );
       case 'checkbox':
@@ -67,7 +63,7 @@ export default function Form({
             key={field.name}
             field={field}
             control={control}
-            error={errors[field.name] as FieldError}
+            error={error}
           />
         );
       case 'radio':
@@ -76,17 +72,16 @@ export default function Form({
             key={field.name}
             field={field}
             control={control}
-            error={errors[field.name] as FieldError}
+            error={error}
           />
         );
       case 'datepicker': {
-        const datepickerField = field as IFormDatepickerConfig;
         return (
           <FormDatepicker
-            key={datepickerField.name}
-            field={datepickerField}
+            key={field.name}
+            field={field}
             control={control}
-            error={errors[datepickerField.name] as FieldError}
+            error={error}
           />
         );
       }
@@ -96,7 +91,7 @@ export default function Form({
             key={field.name}
             field={field}
             control={control}
-            error={errors[field.name] as FieldError}
+            error={error}
           />
         );
       default:
@@ -105,7 +100,7 @@ export default function Form({
             key={field.name}
             field={field}
             control={control}
-            error={errors[field.name] as FieldError}
+            error={error}
           />
         );
     }
