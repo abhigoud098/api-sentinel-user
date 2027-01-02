@@ -4,7 +4,6 @@ import { ROUTES } from '../constants';
 import AuthLayout from '../layout/AuthLayout';
 import MainLayout from '../layout/MainLayout';
 import DashboardLayout from '../layout/DashboardLayout';
-import SettingLayout from '../layout/SettingLayout';
 import PrivateRoutes from './Private';
 
 const StatusPage = lazy(() => import('./Public/StatusPage'));
@@ -18,6 +17,7 @@ const MonitorDetail = lazy(() => import('./Private/MonitorDetail'));
 const Incidents = lazy(() => import('./Private/Incidents'));
 const IncidentDetail = lazy(() => import('./Private/IncidentDetail'));
 const Notifications = lazy(() => import('./Private/Notifications'));
+const Agents = lazy(() => import('./Private/Agents'));
 const NotFound = lazy(() => import('./Public/NotFound'));
 const Profile = lazy(() => import('./Private/Profile'));
 const Setting = lazy(() => import('./Private/Setting'));
@@ -44,10 +44,12 @@ export default function Pages() {
       }
     >
       <Routes>
+        {/* Landing Page (standalone SaaS layout, isolated from legacy .sentinel CSS) */}
+        <Route path={ROUTES.LANDING} element={<Landing />} />
+
         {/* Public Routes */}
         <Route element={<MainLayout />}>
           <Route path={ROUTES.STATUS} element={<StatusPage />} />
-          <Route path={ROUTES.LANDING} element={<Landing />} />
           <Route path={ROUTES.ABOUT} element={<About />} />
           <Route path={ROUTES.CONTACT_US} element={<ContactUs />} />
           <Route path={ROUTES.PRIVACY_POLICY} element={<PrivacyPolicy />} />
@@ -76,17 +78,14 @@ export default function Pages() {
             <Route path={ROUTES.INCIDENTS} element={<Incidents />} />
             <Route path={ROUTES.INCIDENT_DETAIL} element={<IncidentDetail />} />
             <Route path={ROUTES.NOTIFICATIONS} element={<Notifications />} />
-            <Route path={ROUTES.PROFILE} element={<Profile />} />
-            <Route path={ROUTES.USERS} element={<Users />} />
-          </Route>
-
-          {/* Setting Route */}
-          <Route element={<SettingLayout />}>
+            <Route path={ROUTES.AGENTS} element={<Agents />} />
             <Route
               path={ROUTES.SETTING}
               element={<Navigate to={ROUTES.SETTINGS} replace />}
             />
             <Route path={ROUTES.SETTINGS} element={<Setting />} />
+            <Route path={ROUTES.PROFILE} element={<Profile />} />
+            <Route path={ROUTES.USERS} element={<Users />} />
           </Route>
         </Route>
 

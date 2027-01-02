@@ -1,0 +1,328 @@
+﻿dialog.monitor-wizard {
+  margin: auto;
+  width: min(850px, 96vw);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0;
+  background: #fcfbff;
+  border: none;
+  border-radius: 15px;
+  color: #10132d;
+  font:
+    12px/1.45 'Inter Variable',
+    sans-serif;
+  box-shadow: 0 20px 65px #16144240;
+}
+.monitor-wizard::backdrop {
+  background: #17174975;
+}
+body:has(.monitor-wizard[open]) {
+  overflow: hidden;
+}
+.monitor-wizard form {
+  display: flex;
+  flex-direction: column;
+  max-height: 94dvh;
+  margin: 0;
+}
+.monitor-wizard :is(h1, h2, h3, p, ol) {
+  margin: 0;
+  color: inherit;
+}
+.monitor-wizard :is(h1, h2, h3) {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.3;
+}
+.monitor-wizard h1 {
+  font-size: 21px;
+}
+.monitor-wizard h2 {
+  font-size: 19px;
+}
+.monitor-wizard h3 {
+  font-size: 16px;
+}
+.monitor-wizard p {
+  color: #43476b;
+  font-size: 12px;
+}
+.wizard-header,
+.wizard-footer,
+.wizard-tip,
+.monitor-wizard button,
+.wizard-row,
+.wizard-tags {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wizard-header,
+.wizard-footer {
+  background: linear-gradient(110deg, #fafaff, #f6f4ff);
+  padding: 15px 26px;
+  border-bottom: 1px solid #e9e7fa;
+}
+.wizard-header button {
+  margin-left: auto;
+}
+.wizard-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: white;
+  background: linear-gradient(135deg, #935aff, #5222ff);
+}
+
+.wizard-footer button:last-child {
+  background: linear-gradient(130deg, #8845ff, #5922fc);
+  color: white;
+  border-color: transparent;
+}
+.wizard-body {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  overflow: auto;
+  padding: 16px 18px 24px 30px;
+  gap: 17px;
+  min-height: 0;
+}
+.wizard-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  border-right: 1px solid #eceafb;
+  padding-right: 24px;
+  min-width: 0;
+}
+.wizard-fields > p {
+  margin-bottom: 16px;
+}
+.wizard-fields label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #12132b;
+  margin: 0;
+}
+.wizard-fields em,
+.monitor-wizard [role='alert'] {
+  color: #dc1639;
+}
+.wizard-fields label b {
+  font-weight: 400;
+}
+.wizard-fields label > span {
+  display: block;
+  position: relative;
+}
+.wizard-fields label svg {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  width: 16px;
+  height: 16px;
+  color: #565486;
+}
+.wizard-fields :is(input, select, textarea),
+.wizard-tags {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 5px 0 0;
+  background: white;
+  border: 1px solid #d7d5ef;
+  border-radius: 7px;
+  padding: 0 12px;
+  color: #181937;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+.wizard-fields :is(input, select, textarea):focus,
+.wizard-tags:focus-within {
+  outline: 2px solid #8252fd55;
+  border-color: #7741fa;
+}
+.wizard-fields span :is(input, select, textarea) {
+  padding-left: 38px;
+}
+.wizard-fields textarea {
+  height: 58px;
+  padding-top: 10px;
+  resize: vertical;
+}
+.wizard-fields :is(input, textarea)::placeholder {
+  color: #666888;
+}
+.wizard-fields > div > label,
+.wizard-pair {
+  margin: 14px 0;
+}
+.wizard-fields > div > label:last-of-type:has(textarea) {
+  margin-bottom: 3px;
+}
+.wizard-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.method-tags {
+  grid-template-columns: 2fr 3fr;
+}
+.wizard-tags {
+  display: flex;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 36px;
+  gap: 5px;
+  padding: 4px;
+}
+.wizard-tags input {
+  flex: 1;
+  min-width: 65px;
+  height: 24px;
+  padding: 3px;
+  border: 0;
+  margin: 0;
+}
+.wizard-tags input:focus {
+  outline: none;
+}
+.wizard-tags button,
+.wizard-card b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ece7ff;
+  color: #4623ae;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 11px;
+  margin-right: 3px;
+  overflow-wrap: anywhere;
+}
+.wizard-preview,
+.wizard-tip {
+  background: linear-gradient(130deg, #f8f7ff, #f0ecff);
+  padding: 14px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.wizard-card {
+  padding: 13px;
+  background: white;
+  border-radius: 12px;
+  margin: 12px 0;
+  box-shadow: 0 4px 15px #6353bb10;
+}
+.wizard-card .wizard-logo {
+  background: #eee8ff;
+  color: #6632ff;
+}
+.wizard-card p,
+.wizard-preview > p:last-child,
+.wizard-tip p {
+  font-size: 11px;
+  margin-top: 4px;
+}
+.wizard-status {
+  background: #e2f8e9;
+  color: #087433;
+  border-radius: 12px;
+  padding: 3px 7px;
+  align-self: start;
+  font-size: 10px;
+}
+.wizard-row {
+  margin-top: 10px;
+  border-top: 1px solid #ebeafe;
+  padding-top: 10px;
+}
+.wizard-row strong {
+  margin-left: auto;
+  text-align: right;
+  overflow-wrap: anywhere;
+  max-width: 60%;
+}
+.wizard-row svg {
+  width: 15px;
+  height: 15px;
+  color: #565486;
+}
+.wizard-tip {
+  margin-top: 14px;
+  align-items: start;
+  background: #eee8ff;
+}
+.wizard-tip svg {
+  flex: none;
+  color: #7036ff;
+}
+.wizard-tip p {
+  color: #5836bc;
+}
+.wizard-footer {
+  border-top: 1px solid #e9e7fa;
+  justify-content: flex-end;
+}
+.wizard-footer button {
+  height: 36px;
+  border: 1px solid #c6c2e6;
+  border-radius: 8px;
+  padding: 0 20px;
+  font-weight: 600;
+}
+.monitor-wizard form > small {
+  padding: 8px 24px;
+}
+@media (max-width: 740px) {
+  .wizard-body {
+    display: block;
+    padding: 16px;
+  }
+  .wizard-fields {
+    border: none;
+    padding: 0;
+  }
+  .wizard-preview {
+    margin-top: 14px;
+  }
+  .wizard-header,
+  .wizard-footer {
+    padding: 12px;
+    gap: 5px;
+  }
+  .wizard-footer button {
+    padding: 0 9px;
+    font-size: 11px;
+  }
+  .wizard-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+.monitor-wizard .advanced-toggle {
+  width: 100%;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid #eceafb;
+  color: #6433df;
+  font-weight: 700;
+}
+.advanced-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.check-result {
+  display: grid;
+  gap: 10px;
+  padding: 26px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.wizard-fields > div:first-child > label:first-child {
+  margin-top: 0;
+}

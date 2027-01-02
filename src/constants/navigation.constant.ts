@@ -10,20 +10,18 @@ export interface NavItem {
 export const SIDEBAR_NAV_ITEMS: NavItem[] = [
   { to: ROUTES.USERS, label: 'Users', enabled: true, adminOnly: true },
   { to: ROUTES.DASHBOARD, label: 'Dashboard', enabled: true },
-  { to: ROUTES.MONITORS, label: 'Monitors', enabled: true },
-  { to: ROUTES.INCIDENTS, label: 'Incidents', enabled: false },
-  { to: ROUTES.ANALYTICS, label: 'Analytics', enabled: false },
-  { to: ROUTES.STATUS_PAGES, label: 'Status Pages', enabled: false },
-  { to: ROUTES.NOTIFICATIONS, label: 'Notifications', enabled: false },
+  { to: ROUTES.MONITORS, label: 'Monitoring', enabled: true },
+  { to: ROUTES.INCIDENTS, label: 'Incidents', enabled: true },
+  { to: ROUTES.AGENTS, label: 'Agents', enabled: true },
+  { to: ROUTES.NOTIFICATIONS, label: 'Alerts', enabled: true },
   { to: ROUTES.SETTINGS, label: 'Settings', enabled: true },
-  { to: ROUTES.PROFILE, label: 'Profile', enabled: true },
+  { to: ROUTES.PROFILE, label: 'Profile', enabled: false },
 ];
 
 export function getNavItemsForRole(userType: string | null): NavItem[] {
   if (userType === 'admin') {
     return SIDEBAR_NAV_ITEMS.filter(
-      (item) =>
-        item.enabled && (item.to === ROUTES.USERS || item.to === ROUTES.PROFILE)
+      (item) => item.to === ROUTES.USERS || item.to === ROUTES.PROFILE
     );
   }
   return SIDEBAR_NAV_ITEMS.filter((item) => item.enabled && !item.adminOnly);

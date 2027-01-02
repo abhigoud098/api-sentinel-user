@@ -1,13 +1,13 @@
-﻿.sentinel {
-  --ink: #172033;
-  --muted: #5b6579;
-  --blue: #2f4bd8;
-  --green: #0e7c5a;
-  --red: #c22a40;
-  --gold: #8a6100;
-  --purple: #6941bb;
-  --line: #dde3ec;
-  --paper: #f4f6f9;
+.sentinel {
+  --ink: #11152c;
+  --muted: #505575;
+  --blue: #7545ef;
+  --green: #16a34a;
+  --red: #ef4444;
+  --gold: #f59e0b;
+  --purple: #5424ea;
+  --line: #e0e3f4;
+  --paper: #eef0fa;
   font:
     14px/1.5 'Inter Variable',
     sans-serif;

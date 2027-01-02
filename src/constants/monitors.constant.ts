@@ -1,5 +1,6 @@
+import type { MonitorDetails } from '@/api/contracts';
 export type MonitorStatus = 'Up' | 'Down' | 'Paused' | 'Pending';
-export interface Monitor {
+export interface Monitor extends MonitorDetails {
   id: string;
   name: string;
   url: string;
@@ -13,6 +14,7 @@ export interface Monitor {
   status: MonitorStatus;
   previous?: MonitorStatus;
   response: string;
+  lastCheckedAt?: string | null;
   checked: string;
   created: string;
 }
@@ -44,6 +46,10 @@ export const MOCK_MONITORS: Monitor[] = [
   ],
 ].map(([id, name, url, response, checked], i) => ({
   ...defaults,
+  environment: 'Production',
+  type: 'REST API',
+  tags: [],
+  description: null,
   id,
   name,
   url: 'https://' + url,

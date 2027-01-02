@@ -1,32 +1,42 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Box,
+  X,
+  ArrowRight,
+  Layers,
+  CodeXml,
+  Link2,
+  Info,
+  Tag,
+  FileText,
+  Mail,
+  ChevronDown,
+} from 'lucide-react';
+import Monitors from '../Monitors';
+import {
+  monitorEnvironments,
+  monitorTypes,
+  type MonitorDetails,
+} from '@/api/contracts';
+import './wizard.css';
+import { useRef, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useMonitor, row, updateMonitor } from '@/hooks/useMonitors';
 import { api } from '@/api/sentinel';
 import { queryKeys } from '@/lib/queryKeys';
-import type { MonitorInput } from '@/api/contracts';
+import { validateEndpoint } from './validateEndpoint';
+import type { MonitorInput, Check } from '@/api/contracts';
 import type { Monitor } from '@/constants/monitors.constant';
 import { defaults } from '@/constants/monitors.constant';
 import { Skeleton, Missing } from '@/components/Monitoring';
 import ErrorState from '@/components/Base/ErrorState';
-import Controls from '@/components/Monitoring/Controls';
 import { useMonitorStore } from '@/stores/useMonitorStore';
 import { usePreferencesStore } from '@/stores/usePreferencesStore';
 import { ApiError } from '@/utils/api-error.utils';
 
-const INTERVAL_OPTIONS = [
-  { label: '1 min', seconds: 60 },
-  { label: '5 min', seconds: 300 },
-  { label: '10 min', seconds: 600 },
-  { label: '15 min', seconds: 900 },
-  { label: '30 min', seconds: 1800 },
-  { label: '1 hour', seconds: 3600 },
-  { label: '6 hours', seconds: 21600 },
-  { label: '24 hours', seconds: 86400 },
-];
-
-interface MonitorFormValues {
+interface MonitorFormValues extends Omit<MonitorDetails, 'description'> {
+  description: string;
   name: string;
   url: string;
   method: 'GET' | 'HEAD';
@@ -36,14 +46,6 @@ interface MonitorFormValues {
   expectedStatusMax: number;
   failureThreshold: number;
 }
-
-const ADVANCED_FIELDS = new Set([
-  'timeoutMs',
-  'timeoutSeconds',
-  'expectedStatusMin',
-  'expectedStatusMax',
-  'failureThreshold',
-]);
 
 export default function MonitorForm() {
   const { id } = useParams();
@@ -77,23 +79,49 @@ function Editor({ m }: { m?: Monitor }) {
   const defaultIntervalSeconds = usePreferencesStore(
     (s) => s.defaultIntervalSeconds
   );
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const [saved, setSaved] = useState<{
+    name: string;
+
+    check?: Check;
+    error?: string;
+  }>();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [tag, setTag] = useState('');
+  const close = () => {
+    if (!dirty || window.confirm('Discard unsaved monitor changes?'))
+      navigate('/monitors', { replace: true });
+  };
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+
   const [submitError, setSubmitError] = useState('');
 
   const initialValues = useMemo<MonitorFormValues>(
     () =>
       m
         ? {
+            environment: m.environment ?? 'Production',
+            type: m.type ?? 'REST API',
+            tags: m.tags ?? [],
+            description: m.description ?? '',
             name: m.name,
             url: m.url,
             method: m.method === 'HEAD' ? 'HEAD' : 'GET',
             intervalSeconds: Math.round(m.interval * 60),
-            timeoutSeconds: Math.round(m.timeout / 1000),
+            timeoutSeconds: m.timeout / 1000,
             expectedStatusMin: m.low,
             expectedStatusMax: m.high,
             failureThreshold: m.threshold,
           }
         : {
+            environment: 'Production',
+            type: 'REST API',
+            tags: [],
+            description: '',
             name: '',
             url: '',
             method: 'GET',
@@ -107,28 +135,105 @@ function Editor({ m }: { m?: Monitor }) {
   );
 
   const {
+    reset,
     register,
+    setValue,
+
     handleSubmit,
     watch,
     setError,
     formState: { errors, isDirty },
   } = useForm<MonitorFormValues>({
+    mode: 'onBlur',
     defaultValues: initialValues,
   });
 
+  const [params] = useSearchParams();
+  const [importError, setImportError] = useState('');
+  async function importFile(file: File) {
+    try {
+      const input = JSON.parse(await file.text());
+      if (
+        typeof input?.name !== 'string' ||
+        typeof input.url !== 'string' ||
+        (input.environment !== undefined &&
+          !monitorEnvironments.includes(input.environment)) ||
+        (input.type !== undefined && !monitorTypes.includes(input.type)) ||
+        (input.tags !== undefined &&
+          (!Array.isArray(input.tags) ||
+            input.tags.length > 10 ||
+            input.tags.some(
+              (t: unknown) => typeof t !== 'string' || t.length > 30
+            ))) ||
+        (input.description != null &&
+          (typeof input.description !== 'string' ||
+            input.description.length > 200)) ||
+        !['HEAD', 'GET', undefined].includes(input.method)
+      )
+        throw Error();
+      function integer(
+        key: keyof MonitorInput,
+        fallback: number,
+        min: number,
+        max: number
+      ) {
+        const n = input[key] === undefined ? fallback : input[key];
+        if (!Number.isInteger(n) || n < min || n > max) throw Error();
+        return Number(n);
+      }
+      reset(
+        {
+          environment: input.environment ?? 'Production',
+          type: input.type ?? 'REST API',
+          tags: input.tags ?? [],
+          description: input.description ?? '',
+          name: input.name,
+          url: input.url,
+          method: input.method ?? 'GET',
+          intervalSeconds: integer('intervalSeconds', 300, 60, 86400),
+          timeoutSeconds: integer('timeoutMs', 5000, 1000, 10000) / 1000,
+          failureThreshold: integer('failureThreshold', 3, 1, 10),
+          expectedStatusMin: integer('expectedStatusMin', 200, 100, 599),
+          expectedStatusMax: integer('expectedStatusMax', 299, 100, 599),
+        },
+        { keepDefaultValues: true }
+      );
+
+      setTag('');
+      setImportError('');
+    } catch {
+      setImportError(
+        'Choose a valid monitor JSON object with name, URL and supported settings.'
+      );
+    }
+  }
   const watched = watch();
+  const tags =
+    tag.trim() && !watched.tags.includes(tag.trim())
+      ? [...watched.tags, tag.trim()]
+      : watched.tags;
+  function addTag() {
+    if (tags.length > 10 || tag.trim().length > 30) return;
+    setValue('tags', tags, { shouldDirty: true });
+    setTag('');
+  }
+  const dirty = !saved && (isDirty || !!tag.trim());
 
   useEffect(() => {
-    if (!isDirty) return;
+    if (!dirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [isDirty]);
+  }, [dirty]);
 
   const toPayload = (v: MonitorFormValues): MonitorInput => ({
+    environment: v.environment,
+    type: v.type,
+    tags: v.tags,
+    description: v.description.trim() ? v.description : null,
     name: v.name.trim(),
     url: v.url.trim(),
     method: v.method,
@@ -144,25 +249,61 @@ function Editor({ m }: { m?: Monitor }) {
       id
         ? api.editMonitor(Number(id), input)
         : api.createMonitor(input as MonitorInput),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       updateMonitor(client, String(result.id), result);
+      if (!id) {
+        const initial = {
+          name: result.name,
+        };
+        setSaved(initial);
+        try {
+          const { monitor, check } = await api.checkNow(result.id);
+          updateMonitor(client, String(result.id), monitor);
+          setSaved({ ...initial, check });
+        } catch (err) {
+          setSaved({
+            ...initial,
+            error:
+              err instanceof Error && err.message
+                ? err.message
+                : 'No response received.',
+          });
+        }
+        return;
+      }
       void client.invalidateQueries({ queryKey: queryKeys.monitors });
       void client.invalidateQueries({ queryKey: queryKeys.monitor(result.id) });
       useMonitorStore.setState({
-        notice: id ? 'Monitor updated.' : 'Monitor created.',
+        notice:
+          m && (m.url !== result.url || m.method !== result.method)
+            ? 'Endpoint changed. Status pending until the next check.'
+            : 'Monitor updated.',
       });
-      navigate('/monitors/' + result.id);
+      navigate('/monitors', { replace: true });
     },
     onError: (err) => {
       if (err instanceof ApiError && err.type === 'cancelled') return;
+      if (
+        err instanceof ApiError &&
+        err.statusCode === 400 &&
+        (err.fieldErrors?.url ||
+          /private|restricted|localhost|blocked|public (?:ip|url)|dns/i.test(
+            err.message
+          ))
+      ) {
+        setError(
+          'url',
+          { message: err.fieldErrors?.url?.[0] || err.message },
+          { shouldFocus: true }
+        );
+        return;
+      }
       if (err instanceof ApiError && err.fieldErrors) {
-        let openAdv = false;
         Object.entries(err.fieldErrors).forEach(([field, msgs]) => {
           const msg = msgs[0];
           if (!msg) return;
-          if (ADVANCED_FIELDS.has(field)) openAdv = true;
-          const mappedField =
-            field === 'timeoutMs' ? 'timeoutSeconds' : field;
+
+          const mappedField = field === 'timeoutMs' ? 'timeoutSeconds' : field;
           if (
             mappedField === 'name' ||
             mappedField === 'url' ||
@@ -173,10 +314,11 @@ function Editor({ m }: { m?: Monitor }) {
             mappedField === 'expectedStatusMax' ||
             mappedField === 'failureThreshold'
           ) {
+            if (mappedField !== 'name' && mappedField !== 'url')
+              setAdvanced(true);
             setError(mappedField, { message: msg });
           }
         });
-        if (openAdv) setAdvancedOpen(true);
       }
       setSubmitError(
         err instanceof Error ? err.message : 'Could not save monitor.'
@@ -185,18 +327,47 @@ function Editor({ m }: { m?: Monitor }) {
   });
 
   const onSubmit = (values: MonitorFormValues) => {
+    if (saved || save.isPending) return;
     setSubmitError('');
-    const next = toPayload(values);
+    if (
+      ![
+        values.failureThreshold,
+        values.expectedStatusMin,
+        values.expectedStatusMax,
+      ].every(Number.isInteger) ||
+      values.expectedStatusMin > values.expectedStatusMax
+    ) {
+      setSubmitError(
+        'Use whole numbers for the failure threshold and status codes. Minimum status must not exceed maximum.'
+      );
+      return;
+    }
+    if (
+      tags.length > 10 ||
+      tags.some((t) => t.length > 30) ||
+      values.description.length > 200
+    ) {
+      setAdvanced(true);
+      setSubmitError(
+        'Use up to 10 tags of 30 characters each and a description of up to 200 characters.'
+      );
+      return;
+    }
+    const next = toPayload({ ...values, tags });
     if (m) {
       const prev = toPayload(initialValues);
       const diff: Partial<MonitorInput> = {};
       (Object.keys(next) as (keyof MonitorInput)[]).forEach((key) => {
-        if (next[key] !== prev[key]) {
+        if (
+          key === 'tags'
+            ? JSON.stringify(next.tags) !== JSON.stringify(prev.tags)
+            : next[key] !== prev[key]
+        ) {
           (diff as Record<string, unknown>)[key] = next[key];
         }
       });
       if (!Object.keys(diff).length) {
-        setSubmitError('No changes to save.');
+        navigate('/monitors', { replace: true });
         return;
       }
       save.mutate(diff);
@@ -205,275 +376,398 @@ function Editor({ m }: { m?: Monitor }) {
     save.mutate(next);
   };
 
-  if (id && !m) return <Missing />;
-
+  const numberField = (
+    key:
+      | 'intervalSeconds'
+      | 'timeoutSeconds'
+      | 'expectedStatusMin'
+      | 'expectedStatusMax'
+      | 'failureThreshold',
+    label: string,
+    min: number,
+    max: number
+  ) => (
+    <label>
+      {label}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={key === 'timeoutSeconds' ? 0.001 : 1}
+        {...register(key, {
+          valueAsNumber: true,
+          validate: (value) => {
+            if (!Number.isFinite(value) || value < min || value > max)
+              return 'Enter a value from ' + min + ' to ' + max + '.';
+            if (
+              key === 'timeoutSeconds'
+                ? Number(value.toFixed(3)) !== value
+                : !Number.isInteger(value)
+            )
+              return key === 'timeoutSeconds'
+                ? 'Use up to three decimals.'
+                : 'Enter a whole number.';
+            if (
+              key === 'expectedStatusMax' &&
+              value < watched.expectedStatusMin
+            )
+              return 'Maximum must be at least the minimum.';
+            return true;
+          },
+        })}
+      />
+      {errors[key] && <small role="alert">{errors[key].message}</small>}
+    </label>
+  );
   return (
     <>
-      <header className="heading">
-        <div className="crumb">
-          <Link to="/monitors">Monitors</Link> /{' '}
-          {m ? (
-            <>
-              <Link to={'/monitors/' + id}>{m.name}</Link> / Edit
-            </>
-          ) : (
-            'New'
-          )}
-        </div>
-        <h1>{m ? 'Edit ' + m.name : 'Add monitor'}</h1>
-        <p>
-          {m
-            ? 'Changes apply from the next check.'
-            : 'We’ll run the first check shortly after you save.'}
-        </p>
-      </header>
-      <div className="columns editor">
-        <div>
-          <form
-            id="monitor-editor"
-            onSubmit={handleSubmit(onSubmit)}
-            noValidate
-          >
-            <section className="panel pad stack">
-              <h2>Endpoint</h2>
-              <label htmlFor="monitor-name">
-                Name
-                <input
-                  id="monitor-name"
-                  placeholder="Payments API"
-                  aria-invalid={!!errors.name}
-                  {...register('name', {
-                    required: 'Enter a name.',
-                    validate: (v) =>
-                      v.trim().length >= 1 && v.trim().length <= 100
-                        ? true
-                        : 'Name must be 1 to 100 characters.',
-                  })}
-                />
-                {errors.name ? (
-                  <small className="invalid" role="alert">
-                    {errors.name.message}
-                  </small>
-                ) : (
-                  <small>1 to 100 characters.</small>
-                )}
-              </label>
-
-              <div className="pair endpoint">
-                <label htmlFor="monitor-method">
-                  Method
-                  <select id="monitor-method" {...register('method')}>
-                    <option value="GET">GET</option>
-                    <option value="HEAD">HEAD</option>
-                  </select>
-                </label>
-                <label htmlFor="monitor-url">
-                  URL
-                  <input
-                    id="monitor-url"
-                    type="url"
-                    placeholder="https://api.acme.dev/payments/health"
-                    aria-invalid={!!errors.url}
-                    {...register('url', {
-                      required: 'Enter an API URL.',
-                      validate: (v) => {
-                        try {
-                          const parsed = new URL(v.trim());
-                          if (!['http:', 'https:'].includes(parsed.protocol)) {
-                            return 'Only http and https URLs are allowed.';
-                          }
-                          return true;
-                        } catch {
-                          return 'Enter a valid http or https URL.';
-                        }
-                      },
-                    })}
-                  />
-                  {errors.url ? (
-                    <small className="invalid" role="alert">
-                      {errors.url.message}
-                    </small>
-                  ) : (
-                    <small>
-                      Use a public http or https address. HTTPS is recommended.
-                    </small>
-                  )}
-                </label>
-              </div>
-
-              <label htmlFor="monitor-interval">
-                Check interval
-                <select
-                  id="monitor-interval"
-                  {...register('intervalSeconds', { valueAsNumber: true })}
-                >
-                  {INTERVAL_OPTIONS.map((opt) => (
-                    <option key={opt.seconds} value={opt.seconds}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </section>
-
-            <section className="panel pad stack">
-              <button
-                type="button"
-                className="between w-full text-left font-semibold"
-                aria-expanded={advancedOpen}
-                onClick={() => setAdvancedOpen((o) => !o)}
-              >
-                <span>Advanced settings</span>
-                <span>{advancedOpen ? 'Hide' : 'Show'}</span>
-              </button>
-
-              {advancedOpen && (
-                <div className="pair">
-                  <label htmlFor="monitor-timeout">
-                    Timeout (seconds)
-                    <input
-                      id="monitor-timeout"
-                      type="number"
-                      min={1}
-                      max={10}
-                      aria-invalid={!!errors.timeoutSeconds}
-                      {...register('timeoutSeconds', {
-                        valueAsNumber: true,
-                        required: 'Timeout is required.',
-                        min: { value: 1, message: 'Minimum is 1 second.' },
-                        max: { value: 10, message: 'Maximum is 10 seconds.' },
-                      })}
-                    />
-                    {errors.timeoutSeconds && (
-                      <small className="invalid" role="alert">
-                        {errors.timeoutSeconds.message}
-                      </small>
-                    )}
-                  </label>
-
-                  <label htmlFor="monitor-threshold">
-                    Failure threshold
-                    <input
-                      id="monitor-threshold"
-                      type="number"
-                      min={1}
-                      max={10}
-                      aria-invalid={!!errors.failureThreshold}
-                      {...register('failureThreshold', {
-                        valueAsNumber: true,
-                        required: 'Failure threshold is required.',
-                        min: { value: 1, message: 'Minimum is 1.' },
-                        max: { value: 10, message: 'Maximum is 10.' },
-                      })}
-                    />
-                    {errors.failureThreshold ? (
-                      <small className="invalid" role="alert">
-                        {errors.failureThreshold.message}
-                      </small>
-                    ) : (
-                      <small>Consecutive failed checks (1–10).</small>
-                    )}
-                  </label>
-
-                  <label htmlFor="monitor-status-min">
-                    Expected status min
-                    <input
-                      id="monitor-status-min"
-                      type="number"
-                      min={100}
-                      max={599}
-                      aria-invalid={!!errors.expectedStatusMin}
-                      {...register('expectedStatusMin', {
-                        valueAsNumber: true,
-                        required: 'Minimum status is required.',
-                        min: { value: 100, message: 'Minimum is 100.' },
-                        max: { value: 599, message: 'Maximum is 599.' },
-                      })}
-                    />
-                    {errors.expectedStatusMin && (
-                      <small className="invalid" role="alert">
-                        {errors.expectedStatusMin.message}
-                      </small>
-                    )}
-                  </label>
-
-                  <label htmlFor="monitor-status-max">
-                    Expected status max
-                    <input
-                      id="monitor-status-max"
-                      type="number"
-                      min={100}
-                      max={599}
-                      aria-invalid={!!errors.expectedStatusMax}
-                      {...register('expectedStatusMax', {
-                        valueAsNumber: true,
-                        required: 'Maximum status is required.',
-                        min: { value: 100, message: 'Minimum is 100.' },
-                        max: { value: 599, message: 'Maximum is 599.' },
-                        validate: (val) =>
-                          val >= Number(watched.expectedStatusMin) ||
-                          'Max status must be at least min status.',
-                      })}
-                    />
-                    {errors.expectedStatusMax && (
-                      <small className="invalid" role="alert">
-                        {errors.expectedStatusMax.message}
-                      </small>
-                    )}
-                  </label>
-                </div>
-              )}
-            </section>
-
-            {submitError && (
-              <div className="alert" role="alert">
-                {submitError}
-              </div>
-            )}
-          </form>
-          <div className="actions formActions">
-            {m && <Controls m={m} mode="edit" />}
-            <Link className="btn" to={m ? '/monitors/' + id : '/monitors'}>
-              Cancel
-            </Link>
+      <Monitors />
+      <dialog
+        className="monitor-wizard"
+        ref={dialog}
+        aria-labelledby="wizard-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          if (!save.isPending) close();
+        }}
+      >
+        <form
+          noValidate
+          onSubmit={handleSubmit(onSubmit, (invalid) => {
+            if (
+              Object.keys(invalid).some(
+                (key) => key !== 'name' && key !== 'url'
+              )
+            )
+              setAdvanced(true);
+          })}
+        >
+          <div className="wizard-header">
+            <span className="wizard-logo">
+              <Box size={20} />
+            </span>
+            <div>
+              <h1 id="wizard-title">{id ? 'Edit' : 'Add'} Monitor</h1>
+              <p>
+                {id
+                  ? 'Update how this API is monitored.'
+                  : 'Create a new API monitor to check uptime, performance, and availability.'}
+              </p>
+            </div>
             <button
-              className="btn primary"
-              disabled={save.isPending || (!!m && !isDirty)}
-              form="monitor-editor"
+              type="button"
+              disabled={save.isPending}
+              aria-label="Close"
+              onClick={close}
             >
-              {save.isPending
-                ? 'Saving...'
-                : m
-                  ? 'Save changes'
-                  : 'Create monitor'}
+              <X size={18} />
             </button>
           </div>
-        </div>
-        <section className="panel pad stack">
-          <h2>How this monitor will behave</h2>
-          <div>
-            A <b>{watched.method}</b> request is sent every{' '}
-            <b>{watched.intervalSeconds} seconds</b>. It succeeds if the status
-            is{' '}
-            <b>
-              {watched.expectedStatusMin}–{watched.expectedStatusMax}
-            </b>{' '}
-            within <b>{watched.timeoutSeconds} seconds</b>.
+
+          {saved ? (
+            <div className="check-result" role="status">
+              <h2>Monitor saved</h2>
+              <p>{saved.name}</p>
+              {saved.check ? (
+                <>
+                  <strong>
+                    {saved.check.success
+                      ? 'First check passed'
+                      : 'First check failed'}
+                  </strong>
+                  <p>
+                    Status code: {saved.check.statusCode ?? 'No response'}{' '}
+                    &middot; Response time:{' '}
+                    {saved.check.responseTimeMs == null
+                      ? 'Unavailable'
+                      : saved.check.responseTimeMs + ' ms'}
+                  </p>
+                  {!saved.check.success && (
+                    <p>{saved.check.errorMessage || saved.check.errorType}</p>
+                  )}
+                </>
+              ) : (
+                <p>
+                  {saved.error
+                    ? 'First check failed. ' + saved.error
+                    : 'Running first check...'}
+                </p>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="wizard-body">
+                <fieldset disabled={save.isPending} className="wizard-fields">
+                  <div>
+                    {' '}
+                    {!id && params.get('import') === 'json' && (
+                      <label>
+                        Import a monitor JSON file
+                        <input
+                          type="file"
+                          accept=".json,application/json"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) void importFile(file);
+                          }}
+                        />
+                        {importError && (
+                          <small role="alert">{importError}</small>
+                        )}
+                      </label>
+                    )}
+                    <label>
+                      Monitor Name <em>*</em>
+                      <span>
+                        <Mail />
+                        <input
+                          placeholder="e.g. User Service API"
+                          maxLength={100}
+                          {...register('name', {
+                            validate: (v) =>
+                              (!!v.trim() && v.trim().length <= 100) ||
+                              'Enter a monitor name of 1 to 100 characters.',
+                          })}
+                        />
+                      </span>
+                      {errors.name && (
+                        <small role="alert">{errors.name.message}</small>
+                      )}
+                    </label>
+                    <label>
+                      API Endpoint (URL) <em>*</em>
+                      <span>
+                        <Link2 />
+                        <input
+                          type="url"
+                          placeholder="https://api.example.com/v1/users"
+                          {...register('url', {
+                            validate: validateEndpoint,
+                          })}
+                        />
+                      </span>
+                      {errors.url && (
+                        <small role="alert">{errors.url.message}</small>
+                      )}
+                    </label>
+                    <button
+                      type="button"
+                      className="advanced-toggle"
+                      aria-expanded={advanced}
+                      aria-controls="advanced-fields"
+                      onClick={() => setAdvanced(!advanced)}
+                    >
+                      Advanced <ChevronDown size={16} />
+                    </button>
+                  </div>
+                  <div id="advanced-fields" hidden={!advanced}>
+                    <div className="wizard-pair method-tags">
+                      <label>
+                        HTTP Method
+                        <select {...register('method')}>
+                          <option>GET</option>
+                          <option>HEAD</option>
+                        </select>
+                      </label>
+                      <div>
+                        <label htmlFor="new-tag">
+                          Tags <b>(optional)</b>
+                        </label>
+                        <div className="wizard-tags">
+                          {watched.tags.map((t, i) => (
+                            <button
+                              type="button"
+                              key={i}
+                              onClick={() =>
+                                setValue(
+                                  'tags',
+                                  watched.tags.filter(
+                                    (_, index) => index !== i
+                                  ),
+                                  { shouldDirty: true }
+                                )
+                              }
+                            >
+                              {t}
+                              <X size={11} />
+                            </button>
+                          ))}
+                          <input
+                            id="new-tag"
+                            disabled={watched.tags.length >= 10}
+                            value={tag}
+                            maxLength={30}
+                            onChange={(e) => setTag(e.target.value)}
+                            onBlur={addTag}
+                            onKeyDown={(e) => {
+                              if (['Enter', ','].includes(e.key)) {
+                                e.preventDefault();
+                                addTag();
+                              }
+                            }}
+                            placeholder={
+                              watched.tags.length >= 10
+                                ? '10 tags max'
+                                : 'Add tag...'
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="wizard-pair">
+                      {' '}
+                      {numberField(
+                        'intervalSeconds',
+                        'Interval (seconds)',
+                        60,
+                        86400
+                      )}
+                      {numberField(
+                        'timeoutSeconds',
+                        'Timeout (seconds)',
+                        1,
+                        10
+                      )}
+                    </div>
+                    <div className="wizard-pair">
+                      {numberField(
+                        'expectedStatusMin',
+                        'Minimum status',
+                        100,
+                        599
+                      )}
+                      {numberField(
+                        'expectedStatusMax',
+                        'Maximum status',
+                        100,
+                        599
+                      )}
+                    </div>
+
+                    {numberField(
+                      'failureThreshold',
+                      'Failure threshold',
+                      1,
+                      10
+                    )}
+                    <div className="wizard-pair">
+                      <label>
+                        Environment
+                        <span>
+                          <Layers />
+                          <select {...register('environment')}>
+                            {' '}
+                            {monitorEnvironments.map((v) => (
+                              <option key={v}>{v}</option>
+                            ))}
+                          </select>
+                        </span>
+                      </label>
+                      <label>
+                        API Type
+                        <span>
+                          <CodeXml />
+                          <select {...register('type')}>
+                            {' '}
+                            {monitorTypes.map((v) => (
+                              <option key={v}>{v}</option>
+                            ))}
+                          </select>
+                        </span>
+                      </label>
+                    </div>
+                    <label>
+                      Description <b>(optional)</b>
+                      <span>
+                        <FileText />
+                        <textarea
+                          maxLength={200}
+                          placeholder="e.g. Monitors the user service health and response time."
+                          {...register('description')}
+                        />
+                      </span>
+                    </label>
+                    <p className="text-right">
+                      {watched.description.length} / 200
+                    </p>
+                  </div>
+                </fieldset>{' '}
+                <div>
+                  <div className="wizard-preview">
+                    <h3>Monitor Preview</h3>
+                    <p>A quick summary of your monitor configuration.</p>
+                    <div className="wizard-card">
+                      <div className="flex gap-2">
+                        <span className="wizard-logo">
+                          <Box size={19} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <strong>{watched.name || 'New monitor'}</strong>
+                          <p>
+                            <b>{watched.method}</b>{' '}
+                            {watched.url || 'Enter an endpoint'}
+                          </p>
+                        </div>
+                        <span className="wizard-status">
+                          {m?.status ?? 'Draft'}
+                        </span>
+                      </div>
+                      <div className="wizard-row">
+                        <Layers /> Environment
+                        <strong>{watched.environment}</strong>
+                      </div>
+                      <div className="wizard-row">
+                        <CodeXml /> Type<strong>{watched.type}</strong>
+                      </div>
+                      <div className="wizard-row">
+                        <Tag /> Tags
+                        <strong>
+                          {tags.length
+                            ? tags.map((t, i) => <b key={i}>{t}</b>)
+                            : 'None'}
+                        </strong>
+                      </div>
+                    </div>
+                    {watched.description && <p>{watched.description}</p>}
+                  </div>
+                  <div className="wizard-tip">
+                    <Info size={18} />
+                    <div>
+                      <strong>Email alerts</strong>
+                      <p>
+                        You will receive alerts at your account email when this
+                        monitor goes down and when it recovers.
+                      </p>{' '}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              {submitError && <small role="alert">{submitError}</small>}
+            </>
+          )}
+          <div className="wizard-footer">
+            {saved ? (
+              <button type="button" onClick={close} disabled={save.isPending}>
+                Done
+              </button>
+            ) : (
+              <>
+                <button type="button" disabled={save.isPending} onClick={close}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={save.isPending}>
+                  {save.isPending
+                    ? 'Saving...'
+                    : id
+                      ? 'Save Changes'
+                      : 'Create Monitor'}
+                  <ArrowRight size={15} />
+                </button>
+              </>
+            )}
           </div>
-          <div>
-            After{' '}
-            <b>
-              {watched.failureThreshold} failure
-              {watched.failureThreshold !== 1 && 's'}
-            </b>{' '}
-            in a row, an incident opens. One successful check resolves it.
-          </div>
-          <div className="alert info">
-            Private or internal network addresses are validated and rejected by
-            the backend.
-          </div>
-        </section>
-      </div>
+        </form>
+      </dialog>
     </>
   );
 }

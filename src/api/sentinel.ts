@@ -12,6 +12,9 @@ import type {
   Upload,
   Monitor,
   MonitorInput,
+  Incident,
+  MonitorAnalytics,
+  AnalyticsRange,
   Check,
   Readiness,
 } from './contracts';
@@ -58,7 +61,8 @@ async function call<T>(
   return request<T>(method, url, { data, signal });
 }
 export const api = {
-  me: (signal?: AbortSignal) => call<User>('GET', '/users/me', undefined, signal),
+  me: (signal?: AbortSignal) =>
+    call<User>('GET', '/users/me', undefined, signal),
   editMe: (data: UserEdit) => call<Success>('PATCH', '/users/me', data),
   changePassword: (data: PasswordChange) =>
     call<Success>('POST', '/users/me/change-password', data),
@@ -69,7 +73,8 @@ export const api = {
     form.append('file', file);
     return call<Upload>('POST', '/upload', form);
   },
-  admin: (signal?: AbortSignal) => call<Admin>('GET', '/admin', undefined, signal),
+  admin: (signal?: AbortSignal) =>
+    call<Admin>('GET', '/admin', undefined, signal),
   editAdmin: (data: AdminEdit) => call<Success>('PATCH', '/admin', data),
   adminImage: (profileImage: string) =>
     call<ImageResult>('POST', '/admin/profile-image', { profileImage }),
@@ -95,6 +100,8 @@ export const api = {
     call<void>('PATCH', '/users/' + id, data),
   setUserStatus: (id: number, status: User['status']) =>
     call<Success>('POST', '/users/' + id + '/' + status),
+  recentIncidents: (signal?: AbortSignal) =>
+    call<Incident[]>('GET', '/incidents?limit=5', undefined, signal),
   monitors: (page = 1, limit = 20, signal?: AbortSignal) =>
     call<Monitor[]>(
       'GET',
@@ -104,12 +111,19 @@ export const api = {
     ),
   monitor: (id: number, signal?: AbortSignal) =>
     call<Monitor>('GET', '/monitors/' + id, undefined, signal),
+  analytics: (id: number, range: AnalyticsRange, signal?: AbortSignal) =>
+    call<MonitorAnalytics>(
+      'GET',
+      '/monitors/' + id + '/analytics?range=' + range,
+      undefined,
+      signal
+    ),
   createMonitor: (data: MonitorInput) =>
     call<Monitor>('POST', '/monitors', data),
   editMonitor: (id: number, data: Partial<MonitorInput>) =>
     call<Monitor>('PATCH', '/monitors/' + id, data),
-  pause: (id: number) => call<Monitor>('PATCH', '/monitors/' + id + '/pause'),
-  resume: (id: number) => call<Monitor>('PATCH', '/monitors/' + id + '/resume'),
+  pause: (id: number) => call<Monitor>('POST', '/monitors/' + id + '/pause'),
+  resume: (id: number) => call<Monitor>('POST', '/monitors/' + id + '/resume'),
   deleteMonitor: (id: number) => call<void>('DELETE', '/monitors/' + id),
   checkNow: (id: number) =>
     call<{ monitor: Monitor; check: Check }>(

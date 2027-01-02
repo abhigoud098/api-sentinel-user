@@ -1,3 +1,4 @@
+import { AnalyticsPanel } from '@/components/Monitoring/Analytics';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
@@ -175,20 +176,30 @@ function View({
         ]}
       />
 
+      <AnalyticsPanel id={m.id} />
       <section className="panel pad stack">
         <div className="between">
           <h2>Recent check status</h2>
           <div className="flex items-center gap-3 text-xs text-gray-600 dark:text-gray-400">
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500" aria-hidden="true" />
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500"
+                aria-hidden="true"
+              />
               Success
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-red-500" aria-hidden="true" />
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-sm bg-red-500"
+                aria-hidden="true"
+              />
               Failed
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-gray-300 dark:bg-gray-700" aria-hidden="true" />
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-sm bg-gray-300 dark:bg-gray-700"
+                aria-hidden="true"
+              />
               No data
             </span>
           </div>
@@ -196,15 +207,17 @@ function View({
         {checkList.length === 0 ? (
           <p className="text-sm text-gray-600 dark:text-gray-400">No data</p>
         ) : (
-          <div className="flex h-6 gap-1" role="img" aria-label="Recent check status history">
+          <div
+            className="flex h-6 gap-1"
+            role="img"
+            aria-label="Recent check status history"
+          >
             {[...checkList].reverse().map((c) => (
               <div
                 key={c.id}
                 title={`${new Date(c.checkedAt).toLocaleString()} · ${c.success ? 'Success' : (c.errorType ?? 'Failed')} · ${formatLatency(c.responseTimeMs)}`}
                 className={`flex-1 rounded-sm ${
-                  c.success
-                    ? 'bg-emerald-500'
-                    : 'bg-red-500'
+                  c.success ? 'bg-emerald-500' : 'bg-red-500'
                 }`}
               />
             ))}
@@ -228,6 +241,10 @@ function View({
         <section className="panel pad config">
           <h2>Configuration</h2>
           {[
+            ['Environment', record.environment],
+            ['API Type', record.type],
+            ['Tags', record.tags?.join(', ') || 'None'],
+            ['Description', record.description || 'None'],
             ['Method', m.method],
             ['Interval', record.intervalSeconds + ' seconds'],
             ['Timeout', m.timeout + ' ms'],
@@ -237,7 +254,7 @@ function View({
           ].map(([k, v]) => (
             <p key={k} className="between">
               {k}
-              <span>{v}</span>
+              <span className="min-w-0 text-right break-words">{v}</span>
             </p>
           ))}
           <p className="between">

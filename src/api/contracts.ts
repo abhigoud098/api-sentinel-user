@@ -56,7 +56,25 @@ export type UserEdit = AdminEdit & {
   mobile?: string;
   country?: string;
 };
-export type MonitorInput = {
+export const monitorEnvironments = [
+  'Production',
+  'Staging',
+  'Development',
+  'Testing',
+] as const;
+export const monitorTypes = [
+  'REST API',
+  'GraphQL',
+  'Website',
+  'Other',
+] as const;
+export type MonitorDetails = {
+  environment: (typeof monitorEnvironments)[number];
+  type: (typeof monitorTypes)[number];
+  tags: string[];
+  description: string | null;
+};
+export type MonitorInput = Partial<MonitorDetails> & {
   name: string;
   url: string;
   method?: 'GET' | 'HEAD';
@@ -108,3 +126,26 @@ export type Upload = {
 export type ImageResult = { profileImage: string | null };
 export type PasswordChange = { oldPassword: string; newPassword: string };
 export type Readiness = { status: 'ready' | 'not_ready'; timestamp: string };
+
+export type AnalyticsRange = '24h' | '7d' | '30d';
+type Metrics = {
+  totalChecks: number;
+  successfulChecks: number;
+  failedChecks: number;
+  uptimePercent: number | null;
+  averageLatencyMs: number | null;
+  p95LatencyMs: number | null;
+};
+export type MonitorAnalytics = Metrics & {
+  range: AnalyticsRange;
+  bucketSize: 'hour' | 'day';
+  buckets: (Metrics & { start: string; end: string })[];
+};
+
+export type Incident = {
+  id: number;
+  monitorId: number;
+  status: 'OPEN' | 'RESOLVED';
+  startedAt: string;
+  durationSeconds: number | null;
+};

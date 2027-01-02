@@ -21,5 +21,6 @@ export const ROUTES = {
   TERMS_CONDITION: '/terms-condition',
   USERS: '/users',
   ANALYTICS: '/analytics',
+  AGENTS: '/agents',
   STATUS_PAGES: '/status-pages',
 };

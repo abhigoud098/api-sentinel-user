@@ -1,10 +1,23 @@
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-export function Brand() {
+export function Brand({ subtitle }: { subtitle?: string } = {}) {
   return (
     <Link to="/" className="brand no-underline hover:no-underline">
-      <img width="26" height="26" src="/sentinel.svg" alt="" />
-      API Sentinel
+      <img
+        width="34"
+        height="34"
+        src="/sentinel.svg"
+        alt=""
+        className="shrink-0 rounded-[9px]"
+      />
+      <span className="flex flex-col leading-tight">
+        <span className="font-bold tracking-tight">API Sentinel</span>
+        {subtitle && (
+          <span className="text-[11px] font-medium text-[#505575] dark:text-[#9EA4C4]">
+            {subtitle}
+          </span>
+        )}
+      </span>
     </Link>
   );
 }

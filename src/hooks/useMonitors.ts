@@ -1,7 +1,15 @@
-import { type QueryClient, useQuery } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useQuery,
+  queryOptions,
+} from '@tanstack/react-query';
 import { api } from '@/api/sentinel';
 import { queryKeys } from '@/lib/queryKeys';
-import type { Monitor as RecordData, Check } from '@/api/contracts';
+import type {
+  Monitor as RecordData,
+  Check,
+  AnalyticsRange,
+} from '@/api/contracts';
 import type { Monitor } from '@/constants/monitors.constant';
 export function timestamp(value: string | null) {
   return value
@@ -23,6 +31,10 @@ export function row(m: RecordData): Monitor {
     id: String(m.id),
     name: m.name,
     url: m.url,
+    environment: m.environment,
+    type: m.type,
+    tags: m.tags,
+    description: m.description,
     method: m.method,
     interval: m.intervalSeconds / 60,
     timeout: m.timeoutMs,
@@ -37,6 +49,7 @@ export function row(m: RecordData): Monitor {
         : m.status === 'DOWN'
           ? 'Down'
           : 'Pending',
+    lastCheckedAt: m.lastCheckedAt,
     checked: timestamp(m.lastCheckedAt),
     created: new Date(m.createdAt).toLocaleDateString(),
     response: '–',
@@ -46,13 +59,7 @@ export function useMonitors() {
   return useQuery({
     queryKey: queryKeys.monitors,
     queryFn: async ({ signal }) => {
-      const rows: Monitor[] = [];
-      for (let page = 1; !signal.aborted; page++) {
-        const batch = await api.monitors(page, 100, signal);
-        rows.push(...batch.map(row));
-        if (batch.length < 100) break;
-      }
-      return rows;
+      return (await api.monitors(1, 20, signal)).map(row);
     },
     staleTime: 60000,
     refetchInterval: 60000,
@@ -83,6 +90,8 @@ export function updateMonitor(
 ) {
   void client.cancelQueries({ queryKey: queryKeys.monitors });
   void client.cancelQueries({ queryKey: queryKeys.monitor(id) });
+  if (record) void client.invalidateQueries({ queryKey: ['analytics', id] });
+  else client.removeQueries({ queryKey: ['analytics', id] });
   if (record) client.setQueryData(queryKeys.monitor(id), record);
   else {
     client.removeQueries({ queryKey: queryKeys.monitor(id) });
@@ -97,4 +106,17 @@ export function updateMonitor(
       ? old.map((m) => (m.id === id ? updated : m))
       : [updated, ...old];
   });
+}
+export function analyticsOptions(id: string, range: AnalyticsRange) {
+  return queryOptions({
+    queryKey: ['analytics', id, range],
+    queryFn: ({ signal }) => api.analytics(Number(id), range, signal),
+    staleTime: 60000,
+    refetchInterval: 60000,
+    retry: false,
+  });
+}
+
+export function dashboardRange(value: string | null): AnalyticsRange {
+  return value === '7d' || value === '30d' ? value : '24h';
 }
