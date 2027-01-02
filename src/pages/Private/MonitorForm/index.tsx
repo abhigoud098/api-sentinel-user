@@ -9,7 +9,7 @@ import {
   Tag,
   FileText,
   Mail,
-  Check,
+  ChevronDown,
 } from 'lucide-react';
 import Monitors from '../Monitors';
 import { readDetails, storeDetails } from './details';
@@ -21,7 +21,8 @@ import { useForm } from 'react-hook-form';
 import { useMonitor, row, updateMonitor } from '@/hooks/useMonitors';
 import { api } from '@/api/sentinel';
 import { queryKeys } from '@/lib/queryKeys';
-import type { MonitorInput } from '@/api/contracts';
+import { validateEndpoint } from './validateEndpoint';
+import type { MonitorInput, Check } from '@/api/contracts';
 import type { Monitor } from '@/constants/monitors.constant';
 import { defaults } from '@/constants/monitors.constant';
 import { Skeleton, Missing } from '@/components/Monitoring';
@@ -40,23 +41,6 @@ interface MonitorFormValues {
   expectedStatusMax: number;
   failureThreshold: number;
 }
-
-const steps = [
-  'Basic Details',
-  'Checks & Thresholds',
-  'Alert Settings',
-  'Review',
-];
-const fields: (keyof MonitorFormValues)[][] = [
-  ['name', 'url', 'method'],
-  [
-    'intervalSeconds',
-    'timeoutSeconds',
-    'expectedStatusMin',
-    'expectedStatusMax',
-  ],
-  ['failureThreshold'],
-];
 
 export default function MonitorForm() {
   const { id } = useParams();
@@ -90,7 +74,13 @@ function Editor({ m }: { m?: Monitor }) {
   const defaultIntervalSeconds = usePreferencesStore(
     (s) => s.defaultIntervalSeconds
   );
-  const [step, setStep] = useState(0);
+  const [advanced, setAdvanced] = useState(false);
+  const [saved, setSaved] = useState<{
+    name: string;
+    stored: boolean;
+    check?: Check;
+    error?: string;
+  }>();
   const dialog = useRef<HTMLDialogElement>(null);
   const [initialDetails] = useState(() => readDetails(id));
   const [details, setDetails] = useState(initialDetails);
@@ -98,16 +88,16 @@ function Editor({ m }: { m?: Monitor }) {
   const tags = Array.from(
     new Set([...details.tags, tag.trim()].filter(Boolean))
   );
-  const close = () => navigate('/monitors', { replace: true });
+  const close = () => {
+    if (!dirty || window.confirm('Discard unsaved monitor changes?'))
+      navigate('/monitors', { replace: true });
+  };
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
     return () => el.close();
   }, []);
-  useEffect(() => {
-    const body = dialog.current?.querySelector('.wizard-body');
-    if (body) body.scrollTop = 0;
-  }, [step]);
+
   function addTag() {
     if (tag.trim()) {
       setDetails({ ...details, tags });
@@ -153,12 +143,13 @@ function Editor({ m }: { m?: Monitor }) {
   const {
     reset,
     register,
-    trigger,
+
     handleSubmit,
     watch,
     setError,
     formState: { errors, isDirty },
   } = useForm<MonitorFormValues>({
+    mode: 'onBlur',
     defaultValues: initialValues,
   });
 
@@ -183,16 +174,19 @@ function Editor({ m }: { m?: Monitor }) {
         if (!Number.isInteger(n) || n < min || n > max) throw Error();
         return Number(n);
       }
-      reset({
-        name: input.name,
-        url: input.url,
-        method: input.method ?? 'GET',
-        intervalSeconds: integer('intervalSeconds', 300, 60, 86400),
-        timeoutSeconds: integer('timeoutMs', 5000, 1000, 10000) / 1000,
-        failureThreshold: integer('failureThreshold', 3, 1, 10),
-        expectedStatusMin: integer('expectedStatusMin', 200, 100, 599),
-        expectedStatusMax: integer('expectedStatusMax', 299, 100, 599),
-      });
+      reset(
+        {
+          name: input.name,
+          url: input.url,
+          method: input.method ?? 'GET',
+          intervalSeconds: integer('intervalSeconds', 300, 60, 86400),
+          timeoutSeconds: integer('timeoutMs', 5000, 1000, 10000) / 1000,
+          failureThreshold: integer('failureThreshold', 3, 1, 10),
+          expectedStatusMin: integer('expectedStatusMin', 200, 100, 599),
+          expectedStatusMax: integer('expectedStatusMax', 299, 100, 599),
+        },
+        { keepDefaultValues: true }
+      );
 
       setImportError('');
     } catch {
@@ -202,16 +196,20 @@ function Editor({ m }: { m?: Monitor }) {
     }
   }
   const watched = watch();
+  const dirty =
+    !saved &&
+    (isDirty ||
+      JSON.stringify({ ...details, tags }) !== JSON.stringify(initialDetails));
 
   useEffect(() => {
-    if (!isDirty && details === initialDetails && !tag) return;
+    if (!dirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [isDirty, details, initialDetails, tag]);
+  }, [dirty]);
 
   const toPayload = (v: MonitorFormValues): MonitorInput => ({
     name: v.name.trim(),
@@ -229,24 +227,42 @@ function Editor({ m }: { m?: Monitor }) {
       id
         ? api.editMonitor(Number(id), input)
         : api.createMonitor(input as MonitorInput),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       updateMonitor(client, String(result.id), result);
+      if (!id) {
+        const initial = {
+          name: result.name,
+          stored: storeDetails(String(result.id), { ...details, tags }),
+        };
+        setSaved(initial);
+        try {
+          const { monitor, check } = await api.checkNow(result.id);
+          updateMonitor(client, String(result.id), monitor);
+          setSaved({ ...initial, check });
+        } catch (err) {
+          setSaved({
+            ...initial,
+            error:
+              err instanceof Error && err.message
+                ? err.message
+                : 'No response received.',
+          });
+        }
+        return;
+      }
       void client.invalidateQueries({ queryKey: queryKeys.monitors });
       void client.invalidateQueries({ queryKey: queryKeys.monitor(result.id) });
       useMonitorStore.setState({
         notice:
           m && (m.url !== result.url || m.method !== result.method)
             ? 'Endpoint changed. Status pending until the next check.'
-            : id
-              ? 'Monitor updated.'
-              : 'Monitor created.',
+            : 'Monitor updated.',
       });
       finish(String(result.id));
     },
     onError: (err) => {
       if (err instanceof ApiError && err.type === 'cancelled') return;
       if (err instanceof ApiError && err.fieldErrors) {
-        let first = 3;
         Object.entries(err.fieldErrors).forEach(([field, msgs]) => {
           const msg = msgs[0];
           if (!msg) return;
@@ -262,14 +278,11 @@ function Editor({ m }: { m?: Monitor }) {
             mappedField === 'expectedStatusMax' ||
             mappedField === 'failureThreshold'
           ) {
-            first = Math.min(
-              first,
-              fields.findIndex((group) => group.includes(mappedField))
-            );
+            if (mappedField !== 'name' && mappedField !== 'url')
+              setAdvanced(true);
             setError(mappedField, { message: msg });
           }
         });
-        setStep(first);
       }
       setSubmitError(
         err instanceof Error ? err.message : 'Could not save monitor.'
@@ -278,6 +291,7 @@ function Editor({ m }: { m?: Monitor }) {
   });
 
   const onSubmit = (values: MonitorFormValues) => {
+    if (saved || save.isPending) return;
     setSubmitError('');
     if (
       ![
@@ -354,19 +368,6 @@ function Editor({ m }: { m?: Monitor }) {
       {errors[key] && <small role="alert">{errors[key].message}</small>}
     </label>
   );
-  const summaries = [
-    ['Monitor Name', watched.name],
-    ['API Endpoint (URL)', watched.url],
-    ['HTTP Method', watched.method],
-    ['Check interval', watched.intervalSeconds + ' seconds'],
-    ['Timeout', watched.timeoutSeconds + ' seconds'],
-    [
-      'Expected status',
-      watched.expectedStatusMin + ' - ' + watched.expectedStatusMax,
-    ],
-    ['Failure threshold', watched.failureThreshold + ' consecutive failures'],
-    ['Description', details.description || 'None'],
-  ];
   return (
     <>
       <Monitors />
@@ -381,20 +382,14 @@ function Editor({ m }: { m?: Monitor }) {
       >
         <form
           noValidate
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (save.isPending) return;
-            if (step === 3) {
-              await handleSubmit(onSubmit, (invalid) =>
-                setStep(
-                  fields.findIndex((group) => group.some((key) => invalid[key]))
-                )
-              )(e);
-            } else if (await trigger(fields[step], { shouldFocus: true })) {
-              setSubmitError('');
-              setStep(step + 1);
-            }
-          }}
+          onSubmit={handleSubmit(onSubmit, (invalid) => {
+            if (
+              Object.keys(invalid).some(
+                (key) => key !== 'name' && key !== 'url'
+              )
+            )
+              setAdvanced(true);
+          })}
         >
           <div className="wizard-header">
             <span className="wizard-logo">
@@ -417,304 +412,328 @@ function Editor({ m }: { m?: Monitor }) {
               <X size={18} />
             </button>
           </div>
-          <ol>
-            {steps.map((label, i) => (
-              <li key={label} aria-current={step === i ? 'step' : undefined}>
-                <button
-                  type="button"
-                  disabled={i >= step || save.isPending}
-                  onClick={() => setStep(i)}
-                >
-                  <span>{i < step ? <Check size={14} /> : i + 1}</span>
-                  {label}
-                </button>
-              </li>
-            ))}
-          </ol>
-          <div className="wizard-body">
-            <div className="wizard-fields">
-              <h2>{steps[step]}</h2>
-              <p>
-                {
-                  [
-                    'Provide the core information about the API you want to monitor.',
-                    'Choose when to check the endpoint and which responses count as successful.',
-                    'Choose how many consecutive failures open an incident.',
-                    'Check the configuration before saving your monitor.',
-                  ][step]
-                }
-              </p>
-              <div hidden={step !== 0}>
-                {!id && params.get('import') === 'json' && (
-                  <label>
-                    Import a monitor JSON file
-                    <input
-                      type="file"
-                      accept=".json,application/json"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void importFile(file);
-                      }}
-                    />
-                    {importError && <small role="alert">{importError}</small>}
-                  </label>
-                )}
-                <label>
-                  Monitor Name <em>*</em>
-                  <span>
-                    <Mail />
-                    <input
-                      placeholder="e.g. User Service API"
-                      maxLength={100}
-                      {...register('name', {
-                        validate: (v) => !!v.trim() || 'Enter a monitor name.',
-                      })}
-                    />
-                  </span>
-                  {errors.name && (
-                    <small role="alert">{errors.name.message}</small>
-                  )}
-                </label>
-                <div className="wizard-pair">
-                  <label>
-                    Environment
-                    <span>
-                      <Layers />
-                      <select
-                        value={details.environment}
-                        onChange={(e) =>
-                          setDetails({
-                            ...details,
-                            environment: e.target.value,
-                          })
-                        }
-                      >
-                        {[
-                          'Production',
-                          'Staging',
-                          'Development',
-                          'Testing',
-                        ].map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
-                      </select>
-                    </span>
-                  </label>
-                  <label>
-                    API Type
-                    <span>
-                      <CodeXml />
-                      <select
-                        value={details.type}
-                        onChange={(e) =>
-                          setDetails({ ...details, type: e.target.value })
-                        }
-                      >
-                        {['REST API', 'GraphQL', 'Website', 'Other'].map(
-                          (v) => (
-                            <option key={v}>{v}</option>
-                          )
-                        )}
-                      </select>
-                    </span>
-                  </label>
-                </div>
-                <label>
-                  API Endpoint (URL) <em>*</em>
-                  <span>
-                    <Link2 />
-                    <input
-                      type="url"
-                      placeholder="https://api.example.com/v1/users"
-                      {...register('url', {
-                        validate: (v) =>
-                          (/^https?:\/\//i.test(v.trim()) &&
-                            URL.canParse(v.trim())) ||
-                          'Enter a valid HTTP or HTTPS URL.',
-                      })}
-                    />
-                  </span>
-                  {errors.url && (
-                    <small role="alert">{errors.url.message}</small>
-                  )}
-                </label>
-                <div className="wizard-pair method-tags">
-                  <label>
-                    HTTP Method
-                    <select {...register('method')}>
-                      <option>GET</option>
-                      <option>HEAD</option>
-                    </select>
-                  </label>
-                  <div>
-                    <label htmlFor="new-tag">
-                      Tags <b>(optional)</b>
-                    </label>
-                    <div className="wizard-tags">
-                      {details.tags.map((t) => (
-                        <button
-                          type="button"
-                          key={t}
-                          onClick={() =>
-                            setDetails({
-                              ...details,
-                              tags: details.tags.filter((v) => v !== t),
-                            })
-                          }
-                        >
-                          {t}
-                          <X size={11} />
-                        </button>
-                      ))}
-                      <input
-                        id="new-tag"
-                        value={tag}
-                        maxLength={30}
-                        onChange={(e) => setTag(e.target.value)}
-                        onBlur={addTag}
-                        onKeyDown={(e) => {
-                          if (['Enter', ','].includes(e.key)) {
-                            e.preventDefault();
-                            addTag();
-                          }
-                        }}
-                        placeholder="Add tag..."
-                      />
-                    </div>
-                  </div>
-                </div>
-                <label>
-                  Description <b>(optional)</b>
-                  <span>
-                    <FileText />
-                    <textarea
-                      maxLength={200}
-                      placeholder="e.g. Monitors the user service health and response time."
-                      value={details.description}
-                      onChange={(e) =>
-                        setDetails({ ...details, description: e.target.value })
-                      }
-                    />
-                  </span>
-                </label>
-                <p className="text-right">{details.description.length} / 200</p>
-              </div>
-              <div hidden={step !== 1}>
-                <div className="wizard-pair">
-                  {numberField(
-                    'intervalSeconds',
-                    'Interval (seconds)',
-                    60,
-                    86400
-                  )}
-                  {numberField('timeoutSeconds', 'Timeout (seconds)', 1, 10)}
-                </div>
-                <div className="wizard-pair">
-                  {numberField('expectedStatusMin', 'Minimum status', 100, 599)}
-                  {numberField('expectedStatusMax', 'Maximum status', 100, 599)}
-                </div>
-              </div>
-              <div hidden={step !== 2}>
-                {numberField('failureThreshold', 'Failure threshold', 1, 10)}
-                <p>
-                  One successful check resolves an open incident. Notification
-                  channels are unavailable for individual monitors.
-                </p>
-              </div>
-              {step === 3 &&
-                summaries.map(([label, value]) => (
-                  <div className="wizard-row" key={label}>
-                    {label}
-                    <strong>{value}</strong>
-                  </div>
-                ))}
-            </div>
-            <div>
-              <div className="wizard-preview">
-                <h3>Monitor Preview</h3>
-                <p>A quick summary of your monitor configuration.</p>
-                <div className="wizard-card">
-                  <div className="flex gap-2">
-                    <span className="wizard-logo">
-                      <Box size={19} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <strong>{watched.name || 'New monitor'}</strong>
-                      <p>
-                        <b>{watched.method}</b>{' '}
-                        {watched.url || 'Enter an endpoint'}
-                      </p>
-                    </div>
-                    <span className="wizard-status">
-                      {m?.status ?? 'Draft'}
-                    </span>
-                  </div>
-                  <div className="wizard-row">
-                    <Layers /> Environment<strong>{details.environment}</strong>
-                  </div>
-                  <div className="wizard-row">
-                    <CodeXml /> Type<strong>{details.type}</strong>
-                  </div>
-                  <div className="wizard-row">
-                    <Tag /> Tags
-                    <strong>
-                      {tags.length
-                        ? tags.map((t) => <b key={t}>{t}</b>)
-                        : 'None'}
-                    </strong>
-                  </div>
-                </div>
-                <p>
-                  Environment, type, tags and description are saved only in this
-                  browser.
-                </p>
-              </div>
-              <div className="wizard-tip">
-                <Info size={18} />
-                <div>
+
+          {saved ? (
+            <div className="check-result" role="status">
+              <h2>Monitor saved</h2>
+              <p>{saved.name}</p>
+              {!saved.stored && <p>Browser-only details could not be saved.</p>}
+              {saved.check ? (
+                <>
                   <strong>
-                    {step === 3 ? 'Ready to save' : "What's Next?"}
+                    {saved.check.success
+                      ? 'First check passed'
+                      : 'First check failed'}
                   </strong>
                   <p>
-                    {
-                      [
-                        'Configure health checks, response thresholds and incident settings.',
-                        'Set the number of failures that trigger an incident.',
-                        'Review the endpoint and check settings.',
-                        id
-                          ? 'Changes apply to future checks.'
-                          : 'Scheduled checks start after you create the monitor.',
-                      ][step]
-                    }
+                    Status code: {saved.check.statusCode ?? 'No response'}{' '}
+                    &middot; Response time:{' '}
+                    {saved.check.responseTimeMs == null
+                      ? 'Unavailable'
+                      : saved.check.responseTimeMs + ' ms'}
                   </p>
+                  {!saved.check.success && (
+                    <p>{saved.check.errorMessage || saved.check.errorType}</p>
+                  )}
+                </>
+              ) : (
+                <p>
+                  {saved.error
+                    ? 'First check failed. ' + saved.error
+                    : 'Running first check...'}
+                </p>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="wizard-body">
+                <fieldset disabled={save.isPending} className="wizard-fields">
+                  <div>
+                    {' '}
+                    {!id && params.get('import') === 'json' && (
+                      <label>
+                        Import a monitor JSON file
+                        <input
+                          type="file"
+                          accept=".json,application/json"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) void importFile(file);
+                          }}
+                        />
+                        {importError && (
+                          <small role="alert">{importError}</small>
+                        )}
+                      </label>
+                    )}
+                    <label>
+                      Monitor Name <em>*</em>
+                      <span>
+                        <Mail />
+                        <input
+                          placeholder="e.g. User Service API"
+                          maxLength={100}
+                          {...register('name', {
+                            validate: (v) =>
+                              (!!v.trim() && v.trim().length <= 100) ||
+                              'Enter a monitor name of 1 to 100 characters.',
+                          })}
+                        />
+                      </span>
+                      {errors.name && (
+                        <small role="alert">{errors.name.message}</small>
+                      )}
+                    </label>
+                    <label>
+                      API Endpoint (URL) <em>*</em>
+                      <span>
+                        <Link2 />
+                        <input
+                          type="url"
+                          placeholder="https://api.example.com/v1/users"
+                          {...register('url', {
+                            validate: validateEndpoint,
+                          })}
+                        />
+                      </span>
+                      {errors.url && (
+                        <small role="alert">{errors.url.message}</small>
+                      )}
+                    </label>
+                    <button
+                      type="button"
+                      className="advanced-toggle"
+                      aria-expanded={advanced}
+                      aria-controls="advanced-fields"
+                      onClick={() => setAdvanced(!advanced)}
+                    >
+                      Advanced <ChevronDown size={16} />
+                    </button>
+                  </div>
+                  <div id="advanced-fields" hidden={!advanced}>
+                    <div className="wizard-pair method-tags">
+                      <label>
+                        HTTP Method
+                        <select {...register('method')}>
+                          <option>GET</option>
+                          <option>HEAD</option>
+                        </select>
+                      </label>
+                      <div>
+                        <label htmlFor="new-tag">
+                          Tags <b>(optional)</b>
+                        </label>
+                        <div className="wizard-tags">
+                          {details.tags.map((t) => (
+                            <button
+                              type="button"
+                              key={t}
+                              onClick={() =>
+                                setDetails({
+                                  ...details,
+                                  tags: details.tags.filter((v) => v !== t),
+                                })
+                              }
+                            >
+                              {t}
+                              <X size={11} />
+                            </button>
+                          ))}
+                          <input
+                            id="new-tag"
+                            value={tag}
+                            maxLength={30}
+                            onChange={(e) => setTag(e.target.value)}
+                            onBlur={addTag}
+                            onKeyDown={(e) => {
+                              if (['Enter', ','].includes(e.key)) {
+                                e.preventDefault();
+                                addTag();
+                              }
+                            }}
+                            placeholder="Add tag..."
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="wizard-pair">
+                      {' '}
+                      {numberField(
+                        'intervalSeconds',
+                        'Interval (seconds)',
+                        60,
+                        86400
+                      )}
+                      {numberField(
+                        'timeoutSeconds',
+                        'Timeout (seconds)',
+                        1,
+                        10
+                      )}
+                    </div>
+                    <div className="wizard-pair">
+                      {numberField(
+                        'expectedStatusMin',
+                        'Minimum status',
+                        100,
+                        599
+                      )}
+                      {numberField(
+                        'expectedStatusMax',
+                        'Maximum status',
+                        100,
+                        599
+                      )}
+                    </div>
+
+                    {numberField(
+                      'failureThreshold',
+                      'Failure threshold',
+                      1,
+                      10
+                    )}
+                    <div className="wizard-pair">
+                      <label>
+                        Environment
+                        <span>
+                          <Layers />
+                          <select
+                            value={details.environment}
+                            onChange={(e) =>
+                              setDetails({
+                                ...details,
+                                environment: e.target.value,
+                              })
+                            }
+                          >
+                            {[
+                              'Production',
+                              'Staging',
+                              'Development',
+                              'Testing',
+                            ].map((v) => (
+                              <option key={v}>{v}</option>
+                            ))}
+                          </select>
+                        </span>
+                      </label>
+                      <label>
+                        API Type
+                        <span>
+                          <CodeXml />
+                          <select
+                            value={details.type}
+                            onChange={(e) =>
+                              setDetails({ ...details, type: e.target.value })
+                            }
+                          >
+                            {['REST API', 'GraphQL', 'Website', 'Other'].map(
+                              (v) => (
+                                <option key={v}>{v}</option>
+                              )
+                            )}
+                          </select>
+                        </span>
+                      </label>
+                    </div>
+                    <label>
+                      Description <b>(optional)</b>
+                      <span>
+                        <FileText />
+                        <textarea
+                          maxLength={200}
+                          placeholder="e.g. Monitors the user service health and response time."
+                          value={details.description}
+                          onChange={(e) =>
+                            setDetails({
+                              ...details,
+                              description: e.target.value,
+                            })
+                          }
+                        />
+                      </span>
+                    </label>
+                    <p className="text-right">
+                      {details.description.length} / 200
+                    </p>
+                  </div>
+                </fieldset>{' '}
+                <div>
+                  <div className="wizard-preview">
+                    <h3>Monitor Preview</h3>
+                    <p>A quick summary of your monitor configuration.</p>
+                    <div className="wizard-card">
+                      <div className="flex gap-2">
+                        <span className="wizard-logo">
+                          <Box size={19} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <strong>{watched.name || 'New monitor'}</strong>
+                          <p>
+                            <b>{watched.method}</b>{' '}
+                            {watched.url || 'Enter an endpoint'}
+                          </p>
+                        </div>
+                        <span className="wizard-status">
+                          {m?.status ?? 'Draft'}
+                        </span>
+                      </div>
+                      <div className="wizard-row">
+                        <Layers /> Environment
+                        <strong>{details.environment}</strong>
+                      </div>
+                      <div className="wizard-row">
+                        <CodeXml /> Type<strong>{details.type}</strong>
+                      </div>
+                      <div className="wizard-row">
+                        <Tag /> Tags
+                        <strong>
+                          {tags.length
+                            ? tags.map((t) => <b key={t}>{t}</b>)
+                            : 'None'}
+                        </strong>
+                      </div>
+                    </div>
+                    <p>
+                      Environment, type, tags and description are saved only in
+                      this browser.
+                    </p>
+                  </div>
+                  <div className="wizard-tip">
+                    <Info size={18} />
+                    <div>
+                      <strong>Email alerts</strong>
+                      <p>
+                        You will receive alerts at your account email when this
+                        monitor goes down and when it recovers.
+                      </p>{' '}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-          {submitError && <small role="alert">{submitError}</small>}
+              {submitError && <small role="alert">{submitError}</small>}
+            </>
+          )}
           <div className="wizard-footer">
-            <button type="button" disabled={save.isPending} onClick={close}>
-              Cancel
-            </button>
-            {step > 0 && (
-              <button
-                type="button"
-                disabled={save.isPending}
-                onClick={() => setStep(step - 1)}
-              >
-                Back
+            {saved ? (
+              <button type="button" onClick={close} disabled={save.isPending}>
+                Done
               </button>
+            ) : (
+              <>
+                <button type="button" disabled={save.isPending} onClick={close}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={save.isPending}>
+                  {save.isPending
+                    ? 'Saving...'
+                    : id
+                      ? 'Save Changes'
+                      : 'Create Monitor'}
+                  <ArrowRight size={15} />
+                </button>
+              </>
             )}
-            <button type="submit" disabled={save.isPending}>
-              {save.isPending
-                ? 'Saving...'
-                : step === 3
-                  ? id
-                    ? 'Save Changes'
-                    : 'Create Monitor'
-                  : 'Next: ' + steps[step + 1]}
-              <ArrowRight size={15} />
-            </button>
           </div>
         </form>
       </dialog>
