@@ -1,0 +1,310 @@
+﻿.monitoring {
+  --accent: #7334ff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  font-size: 12px;
+  color: #151635;
+  container-type: inline-size;
+}
+.monitoring .monitor-title h1 {
+  margin: 0;
+  color: #0d112d;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 27px;
+  letter-spacing: -0.04em;
+}
+.monitoring .monitor-title p {
+  margin: 2px 0 0;
+  color: #303759;
+  font-size: 11px;
+  line-height: 16px;
+}
+.dark .monitoring .monitor-title :is(h1, p) {
+  color: inherit;
+}
+.monitoring .surface,
+.monitoring .tools :is(input, select) {
+  border: 1px solid #e7e5fb;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 3px 12px #5230ac0b;
+}
+.monitoring .surface {
+  padding: 16px;
+  min-width: 0;
+}
+
+.monitoring .monitor-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.monitoring .monitor-stats section {
+  padding: 11px 13px;
+  min-height: 82px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+  gap: 14px;
+}
+.monitoring .monitor-stats .tile {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  padding: 0;
+}
+.monitoring .monitor-stats .green {
+  --tone: #04ae32;
+  --tint: #e7f8ee;
+}
+.monitoring .monitor-stats .red {
+  --tone: #ff1838;
+  --tint: #ffebef;
+}
+.monitoring .monitor-stats section:nth-child(2) svg {
+  fill: var(--tone);
+  stroke: white;
+}
+.monitoring .monitor-stats strong {
+  font-size: 20px;
+  line-height: 27px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.monitoring .monitor-stats .stat-hint {
+  color: #078632;
+}
+.monitoring .monitor-stats .stat-hint.red {
+  color: #e01732;
+}
+.monitoring .monitor-stats section:first-child .stat-hint {
+  color: inherit;
+}
+.monitoring .tools :is(input, select),
+.monitoring .view-options {
+  border-radius: 10px;
+  font-size: 10px;
+  height: 30px;
+  width: 100%;
+  color: inherit;
+}
+.monitoring .tools input::placeholder {
+  color: #505575;
+}
+.monitoring .tools svg {
+  color: #505575;
+  pointer-events: none;
+}
+.monitoring .filter {
+  position: relative;
+  width: 114px;
+}
+.monitoring .filter-Method {
+  width: 121px;
+}
+.monitoring .filter-Sort {
+  width: 144px;
+}
+.monitoring .filter svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.monitoring .filter svg:last-child {
+  left: auto;
+  right: 9px;
+}
+.monitoring .tools select {
+  appearance: none;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0 23px 0 32px;
+  letter-spacing: -0.025em;
+}
+.monitoring .view-options {
+  display: flex;
+  width: auto;
+  align-items: center;
+  border: 1px solid #e7e5fb;
+  background: #ffffffad;
+}
+.monitoring .view-options button {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 26px;
+  border-radius: 8px;
+}
+.monitoring .view-options button[aria-pressed='true'] svg {
+  color: white;
+}
+@container (max-width:745px) {
+  .monitoring .monitor-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .monitoring .tools > div:first-child {
+    flex-basis: 100%;
+  }
+}
+.dark .monitoring .view-options {
+  background: #1b1b30;
+  border-color: #343450;
+}
+.dark .monitoring .tools svg,
+.dark .monitoring .tools input::placeholder {
+  color: #cbc8eb;
+}
+
+.monitoring .primary,
+.monitoring button[aria-pressed='true'],
+.monitoring [role='switch'][aria-checked='true'] {
+  background: linear-gradient(135deg, #9556ff, #6022ff);
+  border-color: transparent;
+  color: white;
+}
+.monitoring .purple {
+  --tone: #7136ff;
+  --tint: #ede7ff;
+}
+.monitoring .green {
+  --tone: #07873d;
+  --tint: #e1faeb;
+}
+.monitoring .red {
+  --tone: #da1734;
+  --tint: #ffe8ee;
+}
+.monitoring .tile,
+.monitoring .state {
+  background: var(--tint);
+  color: var(--tone);
+  display: inline-grid;
+  place-items: center;
+  border-radius: 12px;
+  padding: 9px;
+}
+.monitoring .state {
+  padding: 3px 7px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.monitoring .cards {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.monitoring article {
+  display: grid;
+  gap: 11px;
+  position: relative;
+}
+.monitoring article:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  width: 3px;
+  height: 46px;
+  background: var(--tone);
+  border-radius: 5px;
+}
+.monitoring .metrics {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.monitoring .metrics span + span {
+  border-left: 1px solid #e7e5fb;
+  padding-left: 6%;
+}
+.monitoring .metrics b {
+  display: block;
+  font-size: 13px;
+  margin-top: 3px;
+}
+.monitoring details {
+  position: relative;
+}
+.monitoring summary {
+  list-style: none;
+  cursor: pointer;
+}
+.monitoring details div {
+  position: absolute;
+  right: 0;
+  top: 22px;
+  display: grid;
+  z-index: 4;
+  width: 138px;
+  padding: 6px;
+  box-shadow: 0 6px 26px #160b4933;
+}
+.monitoring details div > * {
+  padding: 8px;
+  text-align: left;
+}
+.monitoring details div > *:hover {
+  background: #8855ff20;
+}
+.monitoring [role='switch'] {
+  background: #a9aac1;
+  border-radius: 20px;
+  width: 36px;
+  padding: 3px;
+  margin-left: auto;
+}
+.monitoring [role='switch']:after {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.monitoring [aria-checked='true']:after {
+  margin-left: auto;
+}
+.monitoring .cards.rows {
+  grid-template-columns: 1fr;
+}
+@container (min-width:850px) {
+  .monitoring .rows article {
+    grid-template-columns: minmax(260px, 1.4fr) 1.35fr 0.6fr 1fr;
+    align-items: center;
+    gap: 20px;
+  }
+}
+@container (max-width:920px) {
+  .monitoring .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:605px) {
+  .monitoring .cards {
+    grid-template-columns: 1fr;
+  }
+  .monitoring section.surface {
+    flex-wrap: wrap;
+    padding: 10px;
+  }
+  .monitoring .tools {
+    gap: 6px;
+  }
+  .monitoring .tools > div:first-child {
+    flex-basis: 100%;
+  }
+}
+.dark .monitoring {
+  color: #edeaff;
+}
+.dark .monitoring .surface,
+.dark .monitoring .tools :is(input, select) {
+  color: inherit;
+  background: #1b1b30;
+  border-color: #343450;
+}

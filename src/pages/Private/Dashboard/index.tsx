@@ -87,7 +87,7 @@ function DonutChart({
   paused: number;
   pending: number;
 }) {
-  const r = 38;
+  const r = 46;
   const c = 2 * Math.PI * r;
   const safeTotal = total || 1;
   const healthyLen = (healthy / safeTotal) * c;
@@ -96,62 +96,62 @@ function DonutChart({
   const pendingLen = (pending / safeTotal) * c;
 
   return (
-    <div className="relative h-[94px] w-[94px] shrink-0">
-      <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90">
+    <div className="relative h-[136px] w-[136px] shrink-0">
+      <svg viewBox="0 0 116 116" className="h-full w-full -rotate-90">
         <circle
-          cx="48"
-          cy="48"
+          cx="58"
+          cy="58"
           r={r}
           fill="none"
           stroke="#e9ecf7"
-          strokeWidth="12"
+          strokeWidth="15"
         />
         {total > 0 && (
           <>
             {healthy > 0 && (
               <circle
-                cx="48"
-                cy="48"
+                cx="58"
+                cy="58"
                 r={r}
                 fill="none"
                 stroke="#7545EF"
-                strokeWidth="12"
+                strokeWidth="15"
                 strokeDasharray={`${healthyLen} ${c}`}
                 strokeDashoffset={0}
               />
             )}
             {down > 0 && (
               <circle
-                cx="48"
-                cy="48"
+                cx="58"
+                cy="58"
                 r={r}
                 fill="none"
-                stroke="#F8A4B2"
-                strokeWidth="12"
+                stroke="#EF4444"
+                strokeWidth="15"
                 strokeDasharray={`${downLen} ${c}`}
                 strokeDashoffset={-healthyLen}
               />
             )}
             {paused > 0 && (
               <circle
-                cx="48"
-                cy="48"
+                cx="58"
+                cy="58"
                 r={r}
                 fill="none"
                 stroke="#F59E0B"
-                strokeWidth="12"
+                strokeWidth="15"
                 strokeDasharray={`${pausedLen} ${c}`}
                 strokeDashoffset={-(healthyLen + downLen)}
               />
             )}
             {pending > 0 && (
               <circle
-                cx="48"
-                cy="48"
+                cx="58"
+                cy="58"
                 r={r}
                 fill="none"
                 stroke="#CBD0E4"
-                strokeWidth="12"
+                strokeWidth="15"
                 strokeDasharray={`${pendingLen} ${c}`}
                 strokeDashoffset={-(healthyLen + downLen + pausedLen)}
               />
@@ -160,12 +160,10 @@ function DonutChart({
         )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
-        <span className="text-[18px] font-extrabold text-[#11152c]">
+        <span className="text-[26px] font-extrabold tracking-tight text-[#11152c]">
           {total}
         </span>
-        <span className="text-[9.5px] font-medium text-[#505575]">
-          Monitors
-        </span>
+        <span className="text-[11px] font-medium text-[#505575]">Monitors</span>
       </div>
     </div>
   );
@@ -368,11 +366,25 @@ export default function Dashboard() {
 
         {/* Right Stack: Monitors by Status + Recent Incidents */}
         <div className="flex min-h-0 flex-col gap-3">
-          <section className="flex flex-1 flex-col justify-center rounded-2xl border border-[#eceff9] bg-white px-4 py-3 shadow-[0_3px_14px_-8px_rgba(17,21,44,0.08)]">
-            <h2 className="text-[14.5px] font-bold text-[#11152c]">
-              Monitors by Status
-            </h2>
-            <div className="mt-2.5 flex items-center gap-5">
+          <section className="flex flex-1 flex-col justify-between rounded-2xl border border-[#eceff9] bg-white p-5 shadow-[0_3px_14px_-8px_rgba(17,21,44,0.08)]">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-[15px] font-bold text-[#11152c]">
+                  Monitors by Status
+                </h2>
+                <p className="text-[11.5px] text-[#505575]">
+                  Live distribution across endpoints
+                </p>
+              </div>
+              <Link
+                to={ROUTES.MONITORS}
+                className="text-[11.5px] font-semibold text-[#5424ea] no-underline hover:text-[#7545ef] hover:no-underline"
+              >
+                View All
+              </Link>
+            </div>
+
+            <div className="my-auto flex items-center gap-6 py-3">
               <DonutChart
                 total={hasError ? 0 : rows.length}
                 healthy={hasError ? 0 : healthyCount}
@@ -380,12 +392,12 @@ export default function Dashboard() {
                 paused={hasError ? 0 : pausedCount}
                 pending={hasError ? 0 : pendingCount}
               />
-              <div className="min-w-[115px] flex-1 space-y-1.5 text-[12.5px]">
+              <div className="min-w-[130px] flex-1 space-y-2 text-[12.5px]">
                 {[
                   {
                     label: 'Healthy',
                     value: displayValue(healthyCount),
-                    dot: 'bg-[#16a34a]',
+                    dot: 'bg-[#7545ef]',
                   },
                   {
                     label: 'Down',
@@ -395,15 +407,20 @@ export default function Dashboard() {
                   {
                     label: 'Paused',
                     value: displayValue(pausedCount),
+                    dot: 'bg-[#f59e0b]',
+                  },
+                  {
+                    label: 'Pending',
+                    value: displayValue(pendingCount),
                     dot: 'bg-[#cbd0e4]',
                   },
                 ].map((item) => (
                   <div
                     key={item.label}
-                    className="flex items-center justify-between"
+                    className="flex items-center justify-between rounded-lg bg-[#f7f8fd] px-3 py-1.5"
                   >
-                    <span className="inline-flex items-center gap-2 text-[#505575]">
-                      <span className={`h-2 w-2 rounded-full ${item.dot}`} />
+                    <span className="inline-flex items-center gap-2 font-medium text-[#505575]">
+                      <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} />
                       {item.label}
                     </span>
                     <strong className="font-bold text-[#11152c]">
