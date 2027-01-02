@@ -13,6 +13,7 @@ export interface Monitor {
   status: MonitorStatus;
   previous?: MonitorStatus;
   response: string;
+  lastCheckedAt?: string | null;
   checked: string;
   created: string;
 }

@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Search,
   Settings,
   TriangleAlert,
   User,
@@ -130,6 +131,7 @@ export default function DashboardLayout() {
       ? segments[0].charAt(0).toUpperCase() + segments[0].slice(1)
       : 'Dashboard');
 
+  const isMonitoring = /^\/monitors(?:\/new|\/\d+\/edit)?\/?$/.test(pathname);
   const isDashboard = pathname.replace(/\/+$/, '') === ROUTES.DASHBOARD;
 
   return (
@@ -205,7 +207,10 @@ export default function DashboardLayout() {
                   }`
                 }
               >
-                <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
+                <Icon
+                  className="h-[17px] w-[17px] shrink-0"
+                  strokeWidth={1.9}
+                />
                 <span>{item.label}</span>
               </NavLink>
             );
@@ -221,7 +226,13 @@ export default function DashboardLayout() {
             isDashboard ? 'pb-2 pt-3.5' : 'pb-3 pt-5'
           }`}
         >
-          <div className="flex items-center gap-3">
+          <div
+            className={
+              isMonitoring
+                ? 'flex min-w-0 flex-1 items-center gap-2'
+                : 'flex items-center gap-3'
+            }
+          >
             <button
               type="button"
               onClick={() => setOpen(true)}
@@ -230,40 +241,83 @@ export default function DashboardLayout() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div>
-              {isDashboard ? (
-                <>
-                  <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.03em] text-[#11152c]">
-                    Dashboard
-                  </h1>
-                  <p className="text-[12px] text-[#505575]">
-                    Real-time health and performance of your APIs
-                  </p>
-                </>
-              ) : (
-                <nav
-                  aria-label="Breadcrumb"
-                  className="text-[12.5px] font-medium text-[#505575]"
-                >
-                  <Link
-                    to={userType === 'admin' ? ROUTES.USERS : ROUTES.DASHBOARD}
-                    className="no-underline hover:text-[#7545ef] hover:no-underline"
+            {isMonitoring ? (
+              <div
+                role="search"
+                className="relative min-w-0 flex-1 max-w-[364px]"
+              >
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#505575]"
+                />
+                <input
+                  type="search"
+                  aria-label="Search APIs and monitors"
+                  placeholder="Search APIs, monitors, incidents..."
+                  value={searchParams.get('q') ?? ''}
+                  onChange={(e) => {
+                    const next = new URLSearchParams(searchParams);
+                    if (e.target.value) next.set('q', e.target.value);
+                    else next.delete('q');
+                    next.delete('page');
+                    setSearchParams(next, { replace: true });
+                  }}
+                  className="h-8! w-full rounded-[9px]! border! border-[#dbdcf6]! bg-white/70! pr-2! pl-9! text-xs! text-[#30365e]! placeholder:text-[#505575] focus:border-violet-400!"
+                />
+              </div>
+            ) : (
+              <div>
+                {isDashboard ? (
+                  <>
+                    <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.03em] text-[#11152c]">
+                      Dashboard
+                    </h1>
+                    <p className="text-[12px] text-[#505575]">
+                      Real-time health and performance of your APIs
+                    </p>
+                  </>
+                ) : (
+                  <nav
+                    aria-label="Breadcrumb"
+                    className="text-[12.5px] font-medium text-[#505575]"
                   >
-                    API Sentinel
-                  </Link>
-                  {segments.map((seg, idx) => (
-                    <span key={`${seg}-${idx}`} className="capitalize">
-                      {' '}
-                      / {seg}
-                    </span>
-                  ))}
-                  <span className="sr-only">{pageTitle}</span>
-                </nav>
-              )}
-            </div>
+                    <Link
+                      to={
+                        userType === 'admin' ? ROUTES.USERS : ROUTES.DASHBOARD
+                      }
+                      className="no-underline hover:text-[#7545ef] hover:no-underline"
+                    >
+                      API Sentinel
+                    </Link>
+                    {segments.map((seg, idx) => (
+                      <span key={`${seg}-${idx}`} className="capitalize">
+                        {' '}
+                        / {seg}
+                      </span>
+                    ))}
+                    <span className="sr-only">{pageTitle}</span>
+                  </nav>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-3.5">
+            {isMonitoring && (
+              <div className="border-r border-[#d5d7ef] pr-3 sm:pr-5">
+                <Link
+                  to={ROUTES.NOTIFICATIONS}
+                  aria-label="Notifications"
+                  className="relative grid size-8 place-items-center rounded-lg text-[#505575] hover:bg-white/70"
+                >
+                  <Bell size={19} aria-hidden />
+                  <span
+                    aria-hidden
+                    className="absolute top-1 right-1 size-2 rounded-full border border-white bg-[#823aff]"
+                  />
+                </Link>
+              </div>
+            )}
             {isDashboard && (
               <div className="relative">
                 <button

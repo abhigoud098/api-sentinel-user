@@ -1,29 +1,47 @@
+import { storeDetails } from '../MonitorForm/details';
+import {
+  Funnel,
+  Layers,
+  ArrowDownWideNarrow,
+  ChevronDown,
+  Activity,
+  CheckCircle2,
+  TriangleAlert,
+  Zap,
+  Box,
+  LayoutGrid,
+  List,
+  Search,
+  Plus,
+  Upload,
+  Clock,
+  EllipsisVertical,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+import { Trend } from '@/components/Monitoring/Analytics';
+import RelativeTime from '@/components/Base/RelativeTime';
+import './monitoring.css';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMonitors, updateMonitor } from '@/hooks/useMonitors';
+import { useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useMonitors,
+  updateMonitor,
+  analyticsOptions,
+} from '@/hooks/useMonitors';
 import { api } from '@/api/sentinel';
 import { queryKeys } from '@/lib/queryKeys';
-import { Skeleton, Stats, Tabs, Add } from '@/components/Monitoring';
-import MonitorTable from '@/components/Monitoring/MonitorTable';
+import { Skeleton, Add } from '@/components/Monitoring';
 import EmptyState from '@/components/Base/EmptyState';
 import ErrorState from '@/components/Base/ErrorState';
-import RefreshIndicator from '@/components/Base/RefreshIndicator';
 import ConfirmDialog from '@/components/Base/ConfirmDialog';
-import StatusBadge, { type StatusValue } from '@/components/Base/StatusBadge';
 import { formatLatency, formatUptime } from '@/utils/format.utils';
 import { useMonitorStore } from '@/stores/useMonitorStore';
 import { ApiError } from '@/utils/api-error.utils';
 import type { Monitor } from '@/constants/monitors.constant';
 
 const STATES = ['All', 'Up', 'Down', 'Paused', 'Pending'] as const;
-
-function toBadgeStatus(status: Monitor['status']): StatusValue {
-  if (status === 'Up') return 'UP';
-  if (status === 'Down') return 'DOWN';
-  if (status === 'Paused') return 'PAUSED';
-  return 'PENDING';
-}
 
 export default function Monitors() {
   const result = useMonitors();
@@ -34,8 +52,11 @@ export default function Monitors() {
 
   const query = searchParams.get('q') ?? '';
   const statusParam = searchParams.get('status') ?? 'All';
-  const sortParam = searchParams.get('sort') ?? 'name';
-  const pageParam = Math.max(0, Number(searchParams.get('page') ?? 0) || 0);
+  const sortParam = searchParams.get('sort') ?? 'latest';
+  const pageParam = Math.max(
+    0,
+    parseInt(searchParams.get('page') ?? '0', 10) || 0
+  );
 
   const filterIndex = Math.max(
     0,
@@ -60,7 +81,9 @@ export default function Monitors() {
       setPauseTarget(null);
       updateMonitor(client, String(updated.id), updated);
       void client.invalidateQueries({ queryKey: queryKeys.monitors });
-      void client.invalidateQueries({ queryKey: queryKeys.monitor(updated.id) });
+      void client.invalidateQueries({
+        queryKey: queryKeys.monitor(updated.id),
+      });
       useMonitorStore.setState({
         notice: updated.isActive ? 'Monitor resumed.' : 'Monitor paused.',
       });
@@ -92,11 +115,12 @@ export default function Monitors() {
     mutationFn: (m: Monitor) => api.deleteMonitor(Number(m.id)),
     onSuccess: (_data, m) => {
       updateMonitor(client, m.id);
+      storeDetails(m.id);
       setDeleteTarget(null);
       useMonitorStore.setState({ notice: 'Monitor deleted.' });
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.type === 'cancelled') return;
+      setDeleteTarget(null);
       useMonitorStore.setState({
         notice: err instanceof Error ? err.message : 'Delete failed.',
       });
@@ -107,20 +131,33 @@ export default function Monitors() {
   const matches = useMemo(
     () =>
       rows.filter((m) =>
-        (m.name + ' ' + m.url).toLowerCase().includes(query.trim().toLowerCase())
+        (m.name + ' ' + m.url + ' ' + m.method)
+          .toLowerCase()
+          .includes(query.trim().toLowerCase())
       ),
     [rows, query]
   );
+  const method = searchParams.get('method') || '';
+  const listView = searchParams.get('view') === 'list';
+  const analytics = useQueries({
+    queries: rows.map((m) => analyticsOptions(m.id, '24h')),
+  });
+  const byId = new Map(rows.map((m, i) => [m.id, analytics[i]]));
   const filtered = useMemo(() => {
     const list = matches.filter(
-      (m) => !filterIndex || m.status === STATES[filterIndex]
+      (m) =>
+        (!filterIndex || m.status === STATES[filterIndex]) &&
+        (!method || method === m.method)
     );
     return [...list].sort((a, b) =>
       sortParam === 'interval'
         ? a.interval - b.interval
-        : a.name.localeCompare(b.name)
+        : sortParam === 'latest'
+          ? Date.parse(b.lastCheckedAt ?? '1970') -
+            Date.parse(a.lastCheckedAt ?? '1970')
+          : a.name.localeCompare(b.name)
     );
-  }, [matches, filterIndex, sortParam]);
+  }, [matches, filterIndex, sortParam, method]);
 
   if (result.isLoading) return <Skeleton />;
   const visibleError =
@@ -130,7 +167,7 @@ export default function Monitors() {
   if (visibleError) {
     return (
       <ErrorState
-        title="Couldn’t load monitors"
+        title="Could not load monitors"
         error={visibleError}
         retrying={result.isFetching}
         onRetry={() => void result.refetch()}
@@ -138,170 +175,309 @@ export default function Monitors() {
     );
   }
 
-  const start =
-    Math.min(pageParam, Math.max(0, Math.ceil(filtered.length / 10) - 1)) * 10;
-  const pageRows = filtered.slice(start, start + 10);
-  const count = (s: Monitor['status']) =>
-    rows.filter((m) => m.status === s).length;
-
+  const pages = Math.ceil(filtered.length / 6);
+  const page = Math.min(pageParam, Math.max(0, pages - 1));
+  const start = page * 6;
+  const count = (status: Monitor['status']) =>
+    rows.filter((m) => m.status === status).length;
+  const samples = analytics.reduce(
+    (n, q) => n + (q.data?.successfulChecks ?? 0),
+    0
+  );
+  const total = analytics.reduce(
+    (n, q) =>
+      n + (q.data?.averageLatencyMs ?? 0) * (q.data?.successfulChecks ?? 0),
+    0
+  );
+  const average = analytics.some((q) => q.isError)
+    ? 'Unavailable'
+    : analytics.some((q) => q.isPending)
+      ? '...'
+      : formatLatency(samples ? total / samples : null);
+  const checks = analytics.reduce((n, q) => n + (q.data?.totalChecks ?? 0), 0);
+  const complete = analytics.every((q) => q.isSuccess);
+  const stats = [
+    [
+      'Total Monitors',
+      rows.length,
+      Activity,
+      'green',
+      count('Paused') + ' paused',
+    ],
+    [
+      'Healthy',
+      count('Up'),
+      CheckCircle2,
+      'green',
+      complete && checks
+        ? ((100 * samples) / checks).toFixed(1) + '% uptime'
+        : count('Pending') + ' pending',
+    ],
+    [
+      'Down',
+      count('Down'),
+      TriangleAlert,
+      'red',
+      complete ? checks - samples + ' failed checks' : 'Current status',
+    ],
+    ['Avg. Response Time', average, Zap, 'purple', 'Last 24 hours'],
+  ] as const;
+  const busy = togglePause.isPending || checkNow.isPending || remove.isPending;
   return (
-    <>
-      <header className="heading between">
-        <div>
-          <h1>Monitors</h1>
-          <div className="flex items-center gap-3">
-            <p>
-              {rows.length} monitors,{' '}
-              {rows.filter((m) => m.status !== 'Paused').length} active
-            </p>
-            <RefreshIndicator active={result.isFetching && !result.isLoading} />
+    <div className="monitoring">
+      <header className="flex flex-wrap items-center gap-3">
+        <div className="mr-auto flex items-center gap-4">
+          <span className="grid size-[52px] shrink-0 place-items-center rounded-[15px] bg-[#e9e3ff] text-[#7136ff]">
+            <Activity size={32} strokeWidth={2.2} aria-hidden />
+          </span>
+          <div className="monitor-title">
+            <h1>Monitoring</h1>
+            <p>Manage and track the health and performance of your APIs.</p>
           </div>
         </div>
-        <Add />
+        <Link className="btn gap-2" to="/monitors/new?import=json">
+          <Upload size={16} />
+          Import API
+        </Link>
+        <Link className="btn gap-2 primary" to="/monitors/new">
+          <Plus size={18} />
+          Add Monitor
+        </Link>
       </header>
-
-      {rows.length > 0 && (
-        <Stats
-          items={[
-            ['Total', rows.length, ''],
-            ['Healthy', count('Up'), 'green'],
-            ['Down', count('Down'), 'red'],
-            ['Paused', count('Paused'), 'gold'],
-            ['Pending', count('Pending'), ''],
-          ]}
-        />
-      )}
-
-      <div className="between filters flex-wrap gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            placeholder="Search by name or URL"
-            aria-label="Search by name or URL"
-            value={query}
-            onChange={(e) =>
-              updateParam({ q: e.target.value || null, page: null })
-            }
+      <div className="monitor-stats">
+        {stats.map(([label, value, Icon, color, hint]) => (
+          <section className="surface flex items-start gap-3" key={label}>
+            <span className={'tile ' + color}>
+              <Icon size={20} aria-hidden strokeWidth={2.3} />
+            </span>
+            <div>
+              {label}
+              <strong className="block text-xl">{value}</strong>
+              <span className={'stat-hint ' + color}>{hint}</span>
+            </div>
+          </section>
+        ))}
+      </div>
+      <div className="tools flex flex-wrap items-center gap-3">
+        <div className="relative min-w-48 flex-1">
+          <Search
+            className="absolute top-1/2 -translate-y-1/2 left-3"
+            size={15}
           />
+          <input
+            aria-label="Search monitors"
+            style={{ paddingLeft: 35 }}
+            placeholder="Search monitors by name, URL or method..."
+            value={query}
+            onChange={(e) => updateParam({ q: e.target.value, page: null })}
+          />
+        </div>
+        <div className="filter filter-Status">
+          <Funnel size={15} aria-hidden />
           <select
-            aria-label="Sort monitors"
+            aria-label="Status"
+            value={STATES[filterIndex]}
+            onChange={(e) =>
+              updateParam({ status: e.target.value, page: null })
+            }
+          >
+            {STATES.map((v) => (
+              <option key={v} value={v}>
+                {v === 'All' ? 'All Status' : v === 'Up' ? 'Healthy' : v}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={13} aria-hidden />
+        </div>
+        <div className="filter filter-Method">
+          <Layers size={15} aria-hidden />
+          <select
+            aria-label="Method"
+            value={method}
+            onChange={(e) =>
+              updateParam({ method: e.target.value, page: null })
+            }
+          >
+            <option value="">All Methods</option>
+            <option>GET</option>
+            <option>HEAD</option>
+          </select>
+          <ChevronDown size={13} aria-hidden />
+        </div>
+        <div className="filter filter-Sort">
+          <ArrowDownWideNarrow size={15} aria-hidden />
+          <select
+            aria-label="Sort"
             value={sortParam}
             onChange={(e) => updateParam({ sort: e.target.value, page: null })}
           >
-            <option value="name">Sort: Name</option>
-            <option value="interval">Sort: Interval</option>
+            <option value="latest">Last Check (Latest)</option>
+            <option value="name">Name</option>
+            <option value="interval">Check interval</option>
           </select>
+          <ChevronDown size={13} aria-hidden />
         </div>
-        <Tabs
-          items={STATES.map(
-            (s, i) =>
-              s + ' ' + matches.filter((m) => !i || m.status === s).length
-          )}
-          index={filterIndex}
-          change={(n) =>
-            updateParam({
-              status: n === 0 ? null : STATES[n],
-              page: null,
-            })
-          }
-        />
+        <div className="view-options">
+          {[LayoutGrid, List].map((Icon, i) => (
+            <button
+              key={i}
+              aria-label={i ? 'List view' : 'Grid view'}
+              aria-pressed={listView === !!i}
+              onClick={() => updateParam({ view: i ? 'list' : null })}
+            >
+              <Icon size={17} />
+            </button>
+          ))}
+        </div>
       </div>
-
-      {pageRows.length ? (
+      {filtered.length ? (
         <>
-          <div className="hidden md:block">
-            <MonitorTable rows={pageRows} />
-          </div>
-          <div className="space-y-3 md:hidden">
-            {pageRows.map((m) => (
-              <article key={m.id} className="panel pad stack">
-                <div className="between">
-                  <StatusBadge status={toBadgeStatus(m.status)} />
-                  <span className="text-xs text-gray-500">
-                    Every {m.interval}m
-                  </span>
-                </div>
-                <div>
-                  <Link to={`/monitors/${m.id}`} className="font-semibold">
-                    {m.name}
-                  </Link>
-                  <p className="truncate text-xs text-gray-500">{m.url}</p>
-                  {m.consecutiveFailures !== undefined &&
-                    m.consecutiveFailures > 0 &&
-                    m.consecutiveFailures < m.threshold && (
-                      <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                        {m.consecutiveFailures}/{m.threshold} consecutive
-                        failures
-                      </p>
+          <div className={listView ? 'cards rows' : 'cards'}>
+            {filtered.slice(start, start + 6).map((m) => {
+              const q = byId.get(m.id)!;
+              const data = q.data;
+              const active = m.status !== 'Paused';
+              const path = '/monitors/' + m.id;
+              const color =
+                m.status === 'Up'
+                  ? 'green'
+                  : m.status === 'Down'
+                    ? 'red'
+                    : 'purple';
+              return (
+                <article key={m.id} className={'surface ' + color}>
+                  <div className="flex min-w-0 items-start gap-2">
+                    <span className="tile purple">
+                      <Box size={19} />
+                    </span>
+                    <Link className="min-w-0 flex-1" to={path}>
+                      <strong className="block truncate text-sm" title={m.name}>
+                        {m.name}
+                      </strong>
+                      <span className="block truncate" title={m.url}>
+                        <b className="mr-2 rounded bg-blue-100 px-1 text-blue-700">
+                          {m.method}
+                        </b>
+                        {m.url}
+                      </span>
+                    </Link>
+                    <span className="state">
+                      &bull; {m.status === 'Up' ? 'Healthy' : m.status}
+                    </span>
+                    <details
+                      onBlur={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget))
+                          e.currentTarget.open = false;
+                      }}
+                    >
+                      <summary aria-label={'Actions for ' + m.name}>
+                        <EllipsisVertical size={17} />
+                      </summary>
+                      <div className="surface">
+                        <Link to={path}>Analytics</Link>
+                        <Link to={path + '/edit'}>Edit</Link>
+                        <button
+                          disabled={busy || !active}
+                          onClick={() => checkNow.mutate(m)}
+                        >
+                          Check now
+                        </button>
+                        <button
+                          disabled={busy}
+                          className="text-red-500"
+                          onClick={(e) => {
+                            e.currentTarget.closest('details')!.open = false;
+                            setDeleteTarget(m);
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </details>
+                  </div>
+                  <div className="metrics" title="Last 24 hours">
+                    <span>
+                      Uptime<b>{formatUptime(data?.uptimePercent)}</b>
+                    </span>
+                    <span>
+                      Response Time
+                      <b>{formatLatency(data?.averageLatencyMs)}</b>
+                    </span>
+                    <span>
+                      Error Rate
+                      <b
+                        className={
+                          data?.failedChecks
+                            ? 'text-red-500'
+                            : 'text-emerald-600'
+                        }
+                      >
+                        {formatUptime(
+                          data?.totalChecks
+                            ? (100 * data.failedChecks) / data.totalChecks
+                            : null
+                        )}
+                      </b>
+                    </span>
+                  </div>
+                  <div className="h-9">
+                    {q.isError ? (
+                      <button onClick={() => void q.refetch()}>
+                        Analytics unavailable. Retry
+                      </button>
+                    ) : q.isPending ? (
+                      'Loading analytics...'
+                    ) : (
+                      <Trend data={data} />
                     )}
-                </div>
-                <div className="flex gap-4 text-xs text-gray-600 dark:text-gray-400">
-                  <span>Uptime: {formatUptime(null)}</span>
-                  <span>Latency: {formatLatency(null)}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Link className="btn tiny" to={`/monitors/${m.id}`}>
-                    View
-                  </Link>
-                  <Link className="btn tiny" to={`/monitors/${m.id}/edit`}>
-                    Edit
-                  </Link>
-                  <button
-                    type="button"
-                    className="btn tiny"
-                    disabled={checkNow.isPending}
-                    onClick={() => checkNow.mutate(m)}
-                  >
-                    Check now
-                  </button>
-                  <button
-                    type="button"
-                    className="btn tiny"
-                    disabled={togglePause.isPending}
-                    onClick={() =>
-                      m.status === 'Paused'
-                        ? togglePause.mutate(m)
-                        : setPauseTarget(m)
-                    }
-                  >
-                    {m.status === 'Paused' ? 'Resume' : 'Pause'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn tiny"
-                    onClick={() => setDeleteTarget(m)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </article>
-            ))}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Clock size={13} /> Last check:{' '}
+                    <RelativeTime value={m.lastCheckedAt} />
+                    <button
+                      role="switch"
+                      aria-checked={active}
+                      aria-label={(active ? 'Pause ' : 'Resume ') + m.name}
+                      disabled={busy}
+                      onClick={() =>
+                        active ? setPauseTarget(m) : togglePause.mutate(m)
+                      }
+                    />
+                  </div>
+                </article>
+              );
+            })}
           </div>
-
-          <small className="between mt-4">
-            Showing {start + 1}–{Math.min(filtered.length, start + 10)} of{' '}
-            {filtered.length}
-            <span className="actions">
-              <button
-                className="btn tiny"
-                disabled={!start}
-                onClick={() =>
-                  updateParam({
-                    page: start / 10 - 1 > 0 ? String(start / 10 - 1) : null,
-                  })
-                }
-              >
-                Previous
-              </button>
-              <button
-                className="btn tiny"
-                disabled={start + 10 >= filtered.length}
-                onClick={() => updateParam({ page: String(start / 10 + 1) })}
-              >
-                Next
-              </button>
+          <div className="flex items-center gap-2">
+            <span className="mr-auto">
+              Showing {start + 1} &ndash; {Math.min(start + 6, filtered.length)}{' '}
+              of {filtered.length} monitors
             </span>
-          </small>
+            <button
+              aria-label="Previous page"
+              disabled={!page}
+              onClick={() => updateParam({ page: String(page - 1) })}
+            >
+              <ChevronLeft />
+            </button>
+            {Array.from({ length: pages }, (_, i) => (
+              <button
+                key={i}
+                className={i === page ? 'btn primary' : 'btn'}
+                aria-current={i === page ? 'page' : undefined}
+                onClick={() => updateParam({ page: String(i) })}
+              >
+                {i + 1}
+              </button>
+            ))}
+            <button
+              aria-label="Next page"
+              disabled={page + 1 >= pages}
+              onClick={() => updateParam({ page: String(page + 1) })}
+            >
+              <ChevronRight />
+            </button>
+          </div>
         </>
       ) : rows.length ? (
         <EmptyState
@@ -311,7 +487,7 @@ export default function Monitors() {
             <button
               className="btn"
               onClick={() =>
-                updateParam({ q: null, status: null, page: null })
+                updateParam({ q: null, method: null, status: null, page: null })
               }
             >
               Clear filters
@@ -347,7 +523,7 @@ export default function Monitors() {
         title="Delete monitor"
         description={
           deleteTarget
-            ? `Delete "${deleteTarget.name}" and its check history? This cannot be undone.`
+            ? `Delete "${deleteTarget.name}" and its checks and incidents? This cannot be undone.`
             : ''
         }
         confirmLabel="Delete"
@@ -358,6 +534,6 @@ export default function Monitors() {
           if (deleteTarget) remove.mutate(deleteTarget);
         }}
       />
-    </>
+    </div>
   );
 }

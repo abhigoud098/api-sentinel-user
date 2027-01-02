@@ -10,7 +10,7 @@ export interface NavItem {
 export const SIDEBAR_NAV_ITEMS: NavItem[] = [
   { to: ROUTES.USERS, label: 'Users', enabled: true, adminOnly: true },
   { to: ROUTES.DASHBOARD, label: 'Dashboard', enabled: true },
-  { to: ROUTES.MONITORS, label: 'Monitors', enabled: true },
+  { to: ROUTES.MONITORS, label: 'Monitoring', enabled: true },
   { to: ROUTES.INCIDENTS, label: 'Incidents', enabled: true },
   { to: ROUTES.AGENTS, label: 'Agents', enabled: true },
   { to: ROUTES.NOTIFICATIONS, label: 'Alerts', enabled: true },
