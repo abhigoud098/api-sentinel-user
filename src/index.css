@@ -1,6 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@100;200;300;400;500;600;700&display=swap");
 @import url("https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,600;1,600&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap");
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   /* Fonts */
@@ -66,7 +67,7 @@
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
+  color-scheme: light;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -88,48 +89,48 @@ body {
    API Sentinel — Modern SaaS Design System (Light & Dark)
    ========================================================================== */
 :root {
-  --saas-bg: #f8fafc;
-  --saas-surface: #ffffff;
-  --saas-surface-muted: #f1f5f9;
-  --saas-border: #e2e8f0;
-  --saas-border-strong: #cbd5e1;
-  --saas-text: #0f172a;
-  --saas-text-muted: #475569;
-  --saas-text-subtle: #64748b;
-  --saas-accent: #2563eb;
-  --saas-accent-hover: #1d4ed8;
-  --saas-accent-soft: #eff6ff;
-  --saas-green: #059669;
-  --saas-green-soft: #ecfdf5;
-  --saas-red: #dc2626;
-  --saas-red-soft: #fef2f2;
-  --saas-amber: #d97706;
-  --saas-amber-soft: #fffbeb;
-  --saas-shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-  --saas-shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08);
-  --saas-radius: 10px;
+  --saas-bg: #EEF0FA;
+  --saas-surface: #F8F8FC;
+  --saas-surface-muted: #E6E9F7;
+  --saas-border: #E0E3F4;
+  --saas-border-strong: #CBD0EA;
+  --saas-text: #11152C;
+  --saas-text-muted: #505575;
+  --saas-text-subtle: #666C8E;
+  --saas-accent: #7545EF;
+  --saas-accent-hover: #5424EA;
+  --saas-accent-soft: #EDE9FE;
+  --saas-green: #16A34A;
+  --saas-green-soft: #DCFCE7;
+  --saas-red: #EF4444;
+  --saas-red-soft: #FEE2E2;
+  --saas-amber: #F59E0B;
+  --saas-amber-soft: #FEF3C7;
+  --saas-shadow-sm: 0 1px 2px 0 rgb(17 21 44 / 0.05);
+  --saas-shadow-md: 0 10px 30px -6px rgb(84 36 234 / 0.14);
+  --saas-radius: 14px;
 }
 
 html.dark {
-  --saas-bg: #0b1120;
-  --saas-surface: #111827;
-  --saas-surface-muted: #1e293b;
-  --saas-border: #1e293b;
-  --saas-border-strong: #334155;
-  --saas-text: #f8fafc;
-  --saas-text-muted: #cbd5e1;
-  --saas-text-subtle: #94a3b8;
-  --saas-accent: #3b82f6;
-  --saas-accent-hover: #2563eb;
-  --saas-accent-soft: rgb(59 130 246 / 0.14);
-  --saas-green: #10b981;
-  --saas-green-soft: rgb(16 185 129 / 0.14);
-  --saas-red: #f87171;
-  --saas-red-soft: rgb(239 68 68 / 0.14);
-  --saas-amber: #fbbf24;
-  --saas-amber-soft: rgb(245 158 11 / 0.14);
-  --saas-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
-  --saas-shadow-md: 0 8px 24px -4px rgb(0 0 0 / 0.45);
+  --saas-bg: #0D0E1B;
+  --saas-surface: #15172B;
+  --saas-surface-muted: #1E213A;
+  --saas-border: #252845;
+  --saas-border-strong: #35395F;
+  --saas-text: #F8F8FC;
+  --saas-text-muted: #B8BEE0;
+  --saas-text-subtle: #8C92B8;
+  --saas-accent: #8B62F7;
+  --saas-accent-hover: #7545EF;
+  --saas-accent-soft: rgb(117 69 239 / 0.2);
+  --saas-green: #22C55E;
+  --saas-green-soft: rgb(22 163 74 / 0.18);
+  --saas-red: #F87171;
+  --saas-red-soft: rgb(239 68 68 / 0.18);
+  --saas-amber: #FBBF24;
+  --saas-amber-soft: rgb(245 158 11 / 0.18);
+  --saas-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --saas-shadow-md: 0 12px 32px -6px rgb(0 0 0 / 0.55);
 }
 
 html,

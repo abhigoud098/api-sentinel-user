@@ -48,9 +48,9 @@ export function useMonitors() {
     queryFn: async ({ signal }) => {
       const rows: Monitor[] = [];
       for (let page = 1; !signal.aborted; page++) {
-        const batch = await api.monitors(page, 100, signal);
+        const batch = await api.monitors(page, 10, signal);
         rows.push(...batch.map(row));
-        if (batch.length < 100) break;
+        if (batch.length < 10) break;
       }
       return rows;
     },
