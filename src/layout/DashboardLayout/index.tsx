@@ -1,3 +1,4 @@
+import { dashboardRange } from '@/hooks/useMonitors';
 import { useEffect, useState } from 'react';
 import {
   NavLink,
@@ -53,8 +54,6 @@ function getNavIcon(to: string) {
 }
 
 const RANGE_OPTIONS = [
-  { value: '1h', label: 'Last 1 Hour' },
-  { value: '6h', label: 'Last 6 Hours' },
   { value: '24h', label: 'Last 24 Hours' },
   { value: '7d', label: 'Last 7 Days' },
   { value: '30d', label: 'Last 30 Days' },
@@ -87,7 +86,7 @@ export default function DashboardLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  const selectedRange = searchParams.get('range') || '24h';
+  const selectedRange = dashboardRange(searchParams.get('range'));
   const activeRangeLabel =
     RANGE_OPTIONS.find((r) => r.value === selectedRange)?.label ??
     'Last 24 Hours';
@@ -435,7 +434,7 @@ export default function DashboardLayout() {
         <main
           className={`mx-auto w-full max-w-[1360px] flex-1 min-h-0 px-5 sm:px-7 lg:px-8 ${
             isDashboard
-              ? 'flex flex-col overflow-y-auto pb-3.5 pt-1 lg:overflow-hidden'
+              ? 'flex flex-col overflow-y-auto pb-3.5 pt-1'
               : 'pb-10 pt-2'
           }`}
         >

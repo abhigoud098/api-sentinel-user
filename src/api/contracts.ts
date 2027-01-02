@@ -123,3 +123,11 @@ export type MonitorAnalytics = Metrics & {
   bucketSize: 'hour' | 'day';
   buckets: (Metrics & { start: string; end: string })[];
 };
+
+export type Incident = {
+  id: number;
+  monitorId: number;
+  status: 'OPEN' | 'RESOLVED';
+  startedAt: string;
+  durationSeconds: number | null;
+};

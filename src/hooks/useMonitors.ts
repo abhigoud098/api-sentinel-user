@@ -112,3 +112,7 @@ export function analyticsOptions(id: string, range: AnalyticsRange) {
     retry: false,
   });
 }
+
+export function dashboardRange(value: string | null): AnalyticsRange {
+  return value === '7d' || value === '30d' ? value : '24h';
+}
