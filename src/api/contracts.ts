@@ -74,6 +74,11 @@ export type MonitorDetails = {
   tags: string[];
   description: string | null;
 };
+export type AlertSettings = {
+  emailEnabled: boolean;
+  notifyOnDown: boolean;
+  notifyOnRecovery: boolean;
+};
 export type MonitorInput = Partial<MonitorDetails> & {
   name: string;
   url: string;
@@ -83,8 +88,10 @@ export type MonitorInput = Partial<MonitorDetails> & {
   expectedStatusMin?: number;
   expectedStatusMax?: number;
   failureThreshold?: number;
+  alertsEnabled?: boolean;
 };
-export type Monitor = Required<MonitorInput> & {
+export type Monitor = Omit<Required<MonitorInput>, 'alertsEnabled'> & {
+  alertsEnabled?: boolean;
   id: number;
   userId: number;
   consecutiveFailures: number;
