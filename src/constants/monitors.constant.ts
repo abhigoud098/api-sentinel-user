@@ -11,6 +11,7 @@ export interface Monitor extends MonitorDetails {
   high: number;
   threshold: number;
   consecutiveFailures?: number;
+  alertsEnabled?: boolean;
   status: MonitorStatus;
   previous?: MonitorStatus;
   response: string;

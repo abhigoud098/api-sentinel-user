@@ -42,6 +42,7 @@ export function row(m: RecordData): Monitor {
     high: m.expectedStatusMax,
     threshold: m.failureThreshold,
     consecutiveFailures: m.consecutiveFailures,
+    alertsEnabled: m.alertsEnabled ?? true,
     status: !m.isActive
       ? 'Paused'
       : m.status === 'UP'

@@ -17,4 +17,5 @@ export const queryKeys = {
   profile: (userType: string | null) => ['profile', userType] as const,
   health: ['health'] as const,
   ready: ['ready'] as const,
+  alertSettings: ['alertSettings'] as const,
 };

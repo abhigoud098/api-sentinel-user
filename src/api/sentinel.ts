@@ -18,6 +18,7 @@ import type {
   AnalyticsRange,
   Check,
   Readiness,
+  AlertSettings,
 } from './contracts';
 export interface RequestOptions {
   data?: object;
@@ -168,4 +169,8 @@ export const api = {
     ),
   ready: (signal?: AbortSignal) =>
     call<Readiness>('GET', '/ready', undefined, signal),
+  alertSettings: (signal?: AbortSignal) =>
+    call<AlertSettings>('GET', '/alert-settings', undefined, signal),
+  editAlertSettings: (data: Partial<AlertSettings>) =>
+    call<AlertSettings>('PATCH', '/alert-settings', data),
 };
