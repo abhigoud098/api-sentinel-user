@@ -1,18 +1,30 @@
-export type ThemeMode = "light" | "dark";
+export type ThemeMode = 'light' | 'dark';
 
 export interface ThemeConfig {
   colors: {
     light: {
       background: string;
+      card: string;
       text: string;
+      'text-secondary': string;
       primary: string;
+      'primary-dark': string;
       secondary: string;
+      success: string;
+      error: string;
+      warning: string;
     };
     dark: {
       background: string;
+      card: string;
       text: string;
+      'text-secondary': string;
       primary: string;
+      'primary-dark': string;
       secondary: string;
+      success: string;
+      error: string;
+      warning: string;
     };
   };
 }
@@ -20,16 +32,28 @@ export interface ThemeConfig {
 export const themeConfig: ThemeConfig = {
   colors: {
     light: {
-      background: "#ffffff",
-      text: "#000000",
-      primary: "#fdc345",
-      secondary: "#6d5ae6",
+      background: '#EEF0FA',
+      card: '#F8F8FC',
+      text: '#11152C',
+      'text-secondary': '#505575',
+      primary: '#7545EF',
+      'primary-dark': '#5424EA',
+      secondary: '#9865FF',
+      success: '#16A34A',
+      error: '#EF4444',
+      warning: '#F59E0B',
     },
     dark: {
-      background: "#0a0708",
-      text: "#ffffff",
-      primary: "#f9b223",
-      secondary: "#1bce93",
+      background: '#0D0E1B',
+      card: '#15172B',
+      text: '#F8F8FC',
+      'text-secondary': '#9EA4C4',
+      primary: '#8B62F7',
+      'primary-dark': '#7545EF',
+      secondary: '#9865FF',
+      success: '#22C55E',
+      error: '#F87171',
+      warning: '#FBBF24',
     },
   },
 };

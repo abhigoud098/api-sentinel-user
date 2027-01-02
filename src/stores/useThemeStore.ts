@@ -1,7 +1,6 @@
-import { create } from "zustand";
-import { devtools, persist } from "zustand/middleware";
-import { type ThemeMode } from "../config";
-import { applyTheme } from "../utils/theme.utils";
+import { create } from 'zustand';
+import { type ThemeMode } from '../config';
+import { applyTheme } from '../utils/theme.utils';
 
 interface ThemeState {
   theme: ThemeMode;
@@ -9,23 +8,12 @@ interface ThemeState {
   toggleTheme: () => void;
 }
 
-export const useThemeStore = create<ThemeState>()(
-  devtools(
-    persist(
-      (set, get) => ({
-        theme: "light",
-        setTheme: (theme) => {
-          applyTheme(theme);
-          set({ theme });
-        },
-        toggleTheme: () => {
-          const newTheme = get().theme === "light" ? "dark" : "light";
-          applyTheme(newTheme);
-          set({ theme: newTheme });
-        },
-      }),
-      { name: "theme-storage" } // persists in localStorage
-    ),
-    { name: "ThemeStore" }
-  )
-);
+export const useThemeStore = create<ThemeState>()(() => ({
+  theme: 'light',
+  setTheme: () => {
+    applyTheme('light');
+  },
+  toggleTheme: () => {
+    applyTheme('light');
+  },
+}));

@@ -15,6 +15,8 @@ export class ApiError extends Error {
   readonly statusCode: number | null;
   readonly fieldErrors?: FieldErrors;
   readonly code?: string;
+  readonly meta?: unknown;
+  readonly retryAfter?: number;
 
   constructor(
     type: ApiErrorType,
@@ -23,6 +25,8 @@ export class ApiError extends Error {
       statusCode?: number;
       fieldErrors?: FieldErrors;
       code?: string;
+      meta?: unknown;
+      retryAfter?: number;
     } = {}
   ) {
     super(message);
@@ -30,6 +34,8 @@ export class ApiError extends Error {
     this.statusCode = options.statusCode ?? null;
     this.fieldErrors = options.fieldErrors;
     this.code = options.code;
+    this.meta = options.meta;
+    this.retryAfter = options.retryAfter;
   }
 }
 
@@ -80,10 +86,21 @@ export function normalizeApiError(error: unknown): ApiError {
         messages(body.error)[0] ||
         error.message ||
         'Request failed.';
+      const headers = error.response.headers;
+      const rawRetryAfter =
+        isRecord(headers) && typeof headers['retry-after'] === 'string'
+          ? Number(headers['retry-after'])
+          : undefined;
+      const retryAfter =
+        rawRetryAfter !== undefined && Number.isFinite(rawRetryAfter) && rawRetryAfter > 0
+          ? Math.ceil(rawRetryAfter)
+          : undefined;
       return new ApiError(validation ? 'validation' : 'http', message, {
         statusCode: status,
         fieldErrors,
         code: typeof body.code === 'string' ? body.code : code,
+        meta: body.meta,
+        retryAfter,
       });
     }
     if (code === 'ECONNABORTED' || code === 'ETIMEDOUT') {

@@ -1,5 +1,4 @@
 import { type JSX } from 'react';
-import { useThemeStore } from '@/stores/useThemeStore';
 import {
   usePreferencesStore,
   type DateFormatMode,
@@ -32,7 +31,6 @@ const COMMON_TIMEZONES = [
 ];
 
 export default function Setting(): JSX.Element {
-  const { theme, setTheme } = useThemeStore();
   const {
     timezone,
     dateFormat,
@@ -57,30 +55,10 @@ export default function Setting(): JSX.Element {
       <header className="heading">
         <h1>Settings</h1>
         <p>
-          Theme and display preferences are stored in this browser (no backend
-          preferences endpoint exists yet).
+          Display preferences are stored in this browser (no backend preferences
+          endpoint exists yet).
         </p>
       </header>
-
-      <section className="panel pad stack">
-        <h2>Appearance</h2>
-        <div className="flex flex-wrap gap-2">
-          {(['light', 'dark'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className={theme === mode ? 'btn primary' : 'btn'}
-              aria-pressed={theme === mode}
-              onClick={() => {
-                setTheme(mode);
-                notify(`Theme set to ${mode}.`);
-              }}
-            >
-              {mode === 'light' ? 'Light' : 'Dark'}
-            </button>
-          ))}
-        </div>
-      </section>
 
       <section className="panel pad stack">
         <h2>Date &amp; time display</h2>
