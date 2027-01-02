@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useDropdown } from '@/hooks/useDropdown';
 
 interface ICustomSelectProps {
   value: string | string[];
@@ -18,19 +18,7 @@ export default function CustomSelect({
   placeholder,
   isMulti,
 }: ICustomSelectProps) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        setOpen(false);
-        onBlur?.();
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [onBlur]);
+  const { open, setOpen, ref } = useDropdown(onBlur);
 
   const isSelected = (val: string) =>
     isMulti ? Array.isArray(value) && value.includes(val) : value === val;
@@ -60,8 +48,10 @@ export default function CustomSelect({
     <div className="relative w-full" ref={ref}>
       <button
         type="button"
+        data-custom-select
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="w-full p-2 border rounded-lg border-gray-300 bg-white text-left text-base focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
+        className="w-full p-2 border rounded-lg border-gray-300 bg-white text-left text-base focus:outline-none focus:ring-2 focus:ring-blue-400"
       >
         {selectedLabels || placeholder}
       </button>

@@ -1,3 +1,4 @@
+import ActionMenu from '@/components/Base/ActionMenu';
 import {
   Funnel,
   Layers,
@@ -14,7 +15,6 @@ import {
   Plus,
   Upload,
   Clock,
-  EllipsisVertical,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -362,15 +362,7 @@ export default function Monitors() {
                     <span className="state">
                       &bull; {m.status === 'Up' ? 'Healthy' : m.status}
                     </span>
-                    <details
-                      onBlur={(e) => {
-                        if (!e.currentTarget.contains(e.relatedTarget))
-                          e.currentTarget.open = false;
-                      }}
-                    >
-                      <summary aria-label={'Actions for ' + m.name}>
-                        <EllipsisVertical size={17} />
-                      </summary>
+                    <ActionMenu label={'Actions for ' + m.name}>
                       <div className="surface">
                         <Link to={path}>Analytics</Link>
                         <Link to={path + '/edit'}>Edit</Link>
@@ -383,15 +375,14 @@ export default function Monitors() {
                         <button
                           disabled={busy}
                           className="text-red-500"
-                          onClick={(e) => {
-                            e.currentTarget.closest('details')!.open = false;
+                          onClick={() => {
                             setDeleteTarget(m);
                           }}
                         >
                           Delete
                         </button>
                       </div>
-                    </details>
+                    </ActionMenu>
                   </div>
                   <div className="metrics" title="Last 24 hours">
                     <span>

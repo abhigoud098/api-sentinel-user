@@ -74,6 +74,11 @@ export type MonitorDetails = {
   tags: string[];
   description: string | null;
 };
+export type AlertSettings = {
+  emailEnabled: boolean;
+  notifyOnDown: boolean;
+  notifyOnRecovery: boolean;
+};
 export type MonitorInput = Partial<MonitorDetails> & {
   name: string;
   url: string;
@@ -83,8 +88,10 @@ export type MonitorInput = Partial<MonitorDetails> & {
   expectedStatusMin?: number;
   expectedStatusMax?: number;
   failureThreshold?: number;
+  alertsEnabled?: boolean;
 };
-export type Monitor = Required<MonitorInput> & {
+export type Monitor = Omit<Required<MonitorInput>, 'alertsEnabled'> & {
+  alertsEnabled?: boolean;
   id: number;
   userId: number;
   consecutiveFailures: number;
@@ -148,4 +155,33 @@ export type Incident = {
   status: 'OPEN' | 'RESOLVED';
   startedAt: string;
   durationSeconds: number | null;
+
+  resolvedAt: string | null;
+  resolvedByCheckId: number | null;
+  failureCount: number;
+  lastErrorType: Check['errorType'];
+  createdAt: string;
+  updatedAt: string;
+};
+export type IncidentAnalysis = {
+  id: number;
+  status: 'PENDING' | 'COMPLETED' | 'FAILED';
+  summary: string | null;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | null;
+  possibleCauses: string[] | null;
+  investigationSteps: string[] | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+export type IncidentDetail = Incident & {
+  latestAnalysis: IncidentAnalysis | null;
+  events: {
+    type: 'OPENED' | 'CHECK_FAILED' | 'RECOVERED';
+    timestamp: string;
+    checkId?: number | null;
+    statusCode?: number | null;
+    responseTimeMs?: number | null;
+    errorType?: Check['errorType'];
+  }[];
 };

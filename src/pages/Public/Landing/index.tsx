@@ -23,7 +23,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useDropdown } from '@/hooks/useDropdown';
 import { ROUTES } from '@/constants';
 
 const NAV_LINKS = [
@@ -71,7 +71,12 @@ const FEATURES = [
 ];
 
 export default function Landing() {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const {
+    open: mobileOpen,
+    setOpen: setMobileOpen,
+    ref,
+    triggerRef,
+  } = useDropdown();
 
   return (
     <div
@@ -171,16 +176,24 @@ export default function Landing() {
           type="button"
           onClick={() => setMobileOpen((v) => !v)}
           className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#d8dcf0] bg-white text-[#11152c] md:hidden"
+          ref={triggerRef}
           aria-label="Toggle menu"
           aria-expanded={mobileOpen}
         >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {mobileOpen ? (
+            <X className="h-5 w-5" />
+          ) : (
+            <Menu className="h-5 w-5" />
+          )}
         </button>
       </header>
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="relative z-20 mx-6 mb-4 rounded-2xl border border-[#dce0f2] bg-[#f8f8fc] p-4 shadow-lg md:hidden">
+        <div
+          ref={ref}
+          className="relative z-20 mx-6 mb-4 rounded-2xl border border-[#dce0f2] bg-[#f8f8fc] p-4 shadow-lg md:hidden"
+        >
           <div className="flex flex-col gap-3">
             {NAV_LINKS.map((item) =>
               item.isRoute ? (
@@ -267,10 +280,7 @@ export default function Landing() {
                 'Start for free',
               ].map((item) => (
                 <span key={item} className="inline-flex items-center gap-1.5">
-                  <Check
-                    className="h-4 w-4 text-[#7545ef]"
-                    strokeWidth={2.5}
-                  />
+                  <Check className="h-4 w-4 text-[#7545ef]" strokeWidth={2.5} />
                   {item}
                 </span>
               ))}

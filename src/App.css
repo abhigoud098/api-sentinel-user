@@ -231,8 +231,8 @@
       sans-serif;
     color: var(--ink);
   }
-  input:focus,
-  select:focus {
+  html:not([data-pointer-focus]) & input:focus,
+  html:not([data-pointer-focus]) & select:focus {
     outline: 3px solid #ebefff;
     border-color: var(--blue);
   }

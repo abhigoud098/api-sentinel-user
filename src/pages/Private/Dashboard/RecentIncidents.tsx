@@ -1,22 +1,8 @@
 ﻿import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/sentinel';
-import type { Incident } from '@/api/contracts';
+import { duration } from '@/utils/incident.utils';
 import { timestamp } from '@/hooks/useMonitors';
 import type { Monitor } from '@/constants/monitors.constant';
-
-function duration(item: Incident, now: number) {
-  const seconds =
-    item.status === 'OPEN'
-      ? Math.max(0, Math.floor((now - Date.parse(item.startedAt)) / 1000))
-      : item.durationSeconds;
-  if (seconds == null || !Number.isFinite(seconds)) return 'No data';
-  if (seconds < 60) return seconds + 's';
-  if (seconds < 3600)
-    return Math.floor(seconds / 60) + 'm ' + (seconds % 60) + 's';
-  return (
-    Math.floor(seconds / 3600) + 'h ' + Math.floor((seconds % 3600) / 60) + 'm'
-  );
-}
 
 export default function RecentIncidents({ rows }: { rows: Monitor[] }) {
   const query = useQuery({

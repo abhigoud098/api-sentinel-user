@@ -13,10 +13,12 @@ import type {
   Monitor,
   MonitorInput,
   Incident,
+  IncidentDetail,
   MonitorAnalytics,
   AnalyticsRange,
   Check,
   Readiness,
+  AlertSettings,
 } from './contracts';
 export interface RequestOptions {
   data?: object;
@@ -100,6 +102,20 @@ export const api = {
     call<void>('PATCH', '/users/' + id, data),
   setUserStatus: (id: number, status: User['status']) =>
     call<Success>('POST', '/users/' + id + '/' + status),
+  incidents: (page: number, signal?: AbortSignal) =>
+    call<Incident[]>(
+      'GET',
+      '/incidents?page=' + page + '&limit=100',
+      undefined,
+      signal
+    ),
+  incident: (id: number, signal?: AbortSignal) =>
+    call<IncidentDetail>('GET', '/incidents/' + id, undefined, signal),
+  analyzeIncident: (id: number) =>
+    call<{ id: number; incidentId: number; status: 'PENDING' }>(
+      'POST',
+      '/incidents/' + id + '/analyze'
+    ),
   recentIncidents: (signal?: AbortSignal) =>
     call<Incident[]>('GET', '/incidents?limit=5', undefined, signal),
   monitors: (page = 1, limit = 20, signal?: AbortSignal) =>
@@ -153,4 +169,8 @@ export const api = {
     ),
   ready: (signal?: AbortSignal) =>
     call<Readiness>('GET', '/ready', undefined, signal),
+  alertSettings: (signal?: AbortSignal) =>
+    call<AlertSettings>('GET', '/alert-settings', undefined, signal),
+  editAlertSettings: (data: Partial<AlertSettings>) =>
+    call<AlertSettings>('PATCH', '/alert-settings', data),
 };

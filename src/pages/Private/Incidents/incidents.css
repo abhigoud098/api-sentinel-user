@@ -1,0 +1,439 @@
+﻿.incidents {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  color: #10152e;
+  font-size: 14px;
+  container-type: inline-size;
+}
+.inc-panel {
+  background: linear-gradient(125deg, #fffefa, #f9f9ff);
+  border: 1px solid #e7e7fa;
+  border-radius: 17px;
+  padding: 18px;
+  box-shadow:
+    0 5px 14px #434daf0e,
+    0 2px 4px #5250b40b;
+  min-width: 0;
+}
+.inc-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.inc-stats section {
+  display: flex;
+  gap: 10px;
+  min-height: 80px;
+  border-radius: 11px;
+  background: linear-gradient(125deg, var(--wash), #fcfbff);
+  padding: 10px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  color: #292f52;
+}
+.inc-stats .red,
+.inc-pill.HIGH {
+  --tone: #e20d28;
+  --tint: #ffe5eb;
+  --wash: #fff7fa;
+}
+.inc-stats .orange,
+.inc-pill.OPEN,
+.inc-pill.MEDIUM {
+  --tone: #ce6000;
+  --tint: #fff0da;
+  --wash: #fffaf4;
+}
+.inc-stats .green,
+.inc-pill.RESOLVED {
+  --tone: #04833a;
+  --tint: #def8e7;
+  --wash: #f6fcfa;
+}
+.inc-stats .purple,
+.inc-pill.LOW {
+  --tone: #5723fb;
+  --tint: #ebe5ff;
+  --wash: #f8f6ff;
+}
+.inc-stats section > span,
+.inc-api > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--tone);
+  background: var(--tint);
+  width: 35px;
+  height: 35px;
+  flex: none;
+}
+.inc-stats section > span svg {
+  width: 19px;
+  height: 19px;
+}
+.inc-stats strong {
+  display: block;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 26px;
+  letter-spacing: -0.04em;
+  color: #10152e;
+}
+.inc-stats small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+}
+.inc-tools,
+.inc-pages,
+.inc-api,
+.inc-pill,
+.inc-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.inc-tools > div {
+  flex: 1;
+  position: relative;
+}
+.inc-tools > div svg {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  color: #515980;
+}
+.inc-tools :is(select, input),
+.inc-pages button {
+  background: #fff9;
+  color: #191d3a;
+  border: 1px solid #dcdff3;
+  border-radius: 11px;
+  font: inherit;
+  height: 43px;
+  padding: 0 12px;
+}
+.inc-tools input {
+  padding-left: 44px;
+  width: 100%;
+}
+.inc-tools input::placeholder {
+  color: #454c72;
+}
+.inc-tools select {
+  width: clamp(123px, 14cqw, 174px);
+  cursor: pointer;
+}
+.inc-primary {
+  border-radius: 11px;
+  background: #eee9ff;
+  padding: 11px 16px;
+  color: #5623ed;
+  gap: 8px;
+}
+.inc-table h2,
+.inc-panel h2 {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  color: #10142b;
+  margin: 0 0 12px;
+}
+.inc-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(12px, 1.16cqw, 15px);
+  white-space: nowrap;
+  text-align: left;
+}
+.inc-table :is(th, td) {
+  padding: 8px clamp(6px, 1cqw, 12px);
+  border-bottom: 1px solid #e1e3f2;
+  text-align: left;
+  background: transparent;
+  font: inherit;
+}
+.inc-table th {
+  font-weight: 600;
+  color: #41486a;
+  height: 44px;
+}
+.inc-table td {
+  height: 50px;
+}
+.inc-table tr:hover td {
+  background: #f6f5ff;
+}
+.inc-api {
+  gap: 9px;
+  color: inherit;
+}
+.inc-api > span {
+  width: 32px;
+  height: 32px;
+  color: #6234ef;
+  background: #eeeaff;
+}
+.inc-api :is(strong, small) {
+  display: block;
+  max-width: clamp(125px, 14cqw, 190px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+  font-size: inherit;
+}
+.inc-api small {
+  color: #40486b;
+  font-size: 0.93em;
+}
+.inc-pill {
+  display: inline-flex;
+  gap: 7px;
+  border-radius: 22px;
+  padding: 4px 11px;
+  font-weight: 550;
+  font-size: 13px;
+  color: var(--tone);
+  background: var(--tint);
+}
+.inc-table details {
+  position: relative;
+}
+.inc-table summary {
+  cursor: pointer;
+  list-style: none;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+}
+.inc-table details > div {
+  position: absolute;
+  z-index: 3;
+  right: 32px;
+  top: 0;
+  display: grid;
+  padding: 5px;
+  background: white;
+  box-shadow: 0 4px 18px #22215024;
+  border: 1px solid #eeeafa;
+  border-radius: 10px;
+}
+.inc-table tr:last-child details > div {
+  top: auto;
+  bottom: 0;
+}
+.inc-table details :is(a, button) {
+  text-align: left;
+  border-radius: 6px;
+  padding: 6px 12px;
+  color: #2d2556;
+}
+.inc-table details :is(a, button):hover {
+  background: #eee9ff;
+}
+.inc-table small[role='alert'] {
+  display: block;
+  color: #b32233;
+  white-space: normal;
+  max-width: 125px;
+}
+.inc-pages {
+  padding: 20px 3px 4px;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: #34385c;
+}
+.inc-pages span {
+  margin-right: auto;
+}
+.inc-pages button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 9px;
+}
+.inc-pages button[aria-current],
+.inc-primary {
+  color: white;
+  background: linear-gradient(130deg, #8952ff, #5120ff);
+  box-shadow: 0 3px 8px #6026fd26;
+}
+.incidents button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.inc-heading {
+  flex-wrap: wrap;
+}
+.inc-heading h1 {
+  font-size: 24px;
+  margin-right: auto;
+  font-weight: 800;
+}
+.inc-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.inc-columns li {
+  padding: 12px 0;
+  border-top: 1px solid #eceaf6;
+}
+.inc-columns time,
+.inc-columns small {
+  display: block;
+  color: #515980;
+  font-size: 12px;
+}
+.inc-columns h3 {
+  margin: 18px 0 6px;
+  font-weight: 700;
+}
+.inc-columns section {
+  overflow-wrap: anywhere;
+}
+.incidents [role='alert'] {
+  color: #ad2133;
+}
+.incidents [role='alert'] button {
+  font-weight: 700;
+  text-decoration: underline;
+}
+@container (max-width:735px) {
+  .inc-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:620px) {
+  .inc-tools {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .inc-tools > div {
+    flex-basis: 100%;
+  }
+  .inc-tools select {
+    flex: 1 1 123px;
+  }
+  .inc-columns {
+    grid-template-columns: 1fr;
+  }
+  .inc-stats section {
+    padding: 12px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .inc-stats section > span {
+    width: 34px;
+    height: 34px;
+  }
+  .inc-stats small {
+    display: block;
+  }
+  .inc-pages span {
+    flex-basis: 100%;
+  }
+  .inc-panel {
+    padding: 12px;
+  }
+  .inc-stats {
+    gap: 8px;
+  }
+}
+
+.inc-layout {
+  background: linear-gradient(135deg, #f6f6ff, #eff0fc);
+}
+.inc-layout > div > header {
+  padding: 12px 16px 10px 20px;
+}
+.inc-layout > div > main {
+  padding: 9px 13px 40px;
+}
+.inc-layout > div > header h1 {
+  font-size: 22px;
+  line-height: 26px;
+  letter-spacing: -0.04em;
+}
+.inc-layout > div > header p {
+  font-size: 11px;
+  line-height: 17px;
+  color: #303659;
+}
+.inc-layout > div > header > div:last-child {
+  gap: 20px;
+}
+.inc-layout header button[aria-haspopup='listbox'] {
+  width: 147px;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border-color: #d9dcf4;
+  font-size: 11px;
+}
+.inc-layout header button[aria-haspopup='listbox'] span {
+  margin-right: auto;
+}
+.inc-layout header a[aria-label='Notifications'],
+.inc-layout header button[aria-haspopup='menu'] > span {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  font-size: 11px;
+}
+.inc-layout header a[aria-label='Notifications']::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #6635ff;
+  border: 1px solid white;
+}
+.inc-layout header svg {
+  width: 15px;
+  height: 15px;
+}
+.inc-table tr:only-child details > div {
+  bottom: auto;
+  top: -20px;
+  right: 35px;
+}
+.inc-table td:last-child {
+  width: 70px;
+}
+.inc-table tr:only-child td {
+  height: 83px;
+}
+.inc-table tr:only-child details > div > * {
+  padding-block: 4px;
+}
+@media (min-width: 1400px) {
+  .inc-tools,
+  .inc-pages {
+    font-size: 15px;
+  }
+  .inc-pill {
+    font-size: 14px;
+  }
+  .inc-table h2 {
+    font-size: 22px;
+  }
+  .inc-table td {
+    height: 51px;
+  }
+  .inc-table {
+    padding-bottom: 22px;
+  }
+  .inc-tools :is(input, select) {
+    height: 46px;
+  }
+}
