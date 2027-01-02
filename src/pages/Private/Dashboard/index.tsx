@@ -1,10 +1,13 @@
+import { useQueries } from '@tanstack/react-query';
+import UptimeChart from './UptimeChart';
+import RecentIncidents from './RecentIncidents';
+import { aggregate, uptime } from './metrics';
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   ArrowRight,
   Box,
-  ChevronDown,
   ChevronRight,
   CircleCheck,
   CloudUpload,
@@ -16,7 +19,11 @@ import {
   TriangleAlert,
   Zap,
 } from 'lucide-react';
-import { useMonitors } from '@/hooks/useMonitors';
+import {
+  useMonitors,
+  analyticsOptions,
+  dashboardRange,
+} from '@/hooks/useMonitors';
 import { PageSkeleton } from '@/components/Base/Skeleton';
 import ErrorState from '@/components/Base/ErrorState';
 import RefreshIndicator from '@/components/Base/RefreshIndicator';
@@ -81,7 +88,7 @@ function DonutChart({
   paused,
   pending,
 }: {
-  total: number;
+  total: number | null;
   healthy: number;
   down: number;
   paused: number;
@@ -106,7 +113,7 @@ function DonutChart({
           stroke="#e9ecf7"
           strokeWidth="15"
         />
-        {total > 0 && (
+        {total != null && total > 0 && (
           <>
             {healthy > 0 && (
               <circle
@@ -161,7 +168,7 @@ function DonutChart({
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
         <span className="text-[26px] font-extrabold tracking-tight text-[#11152c]">
-          {total}
+          {total ?? '--'}
         </span>
         <span className="text-[11px] font-medium text-[#505575]">Monitors</span>
       </div>
@@ -173,6 +180,33 @@ export default function Dashboard() {
   const query = useMonitors();
 
   const rows = useMemo(() => query.data ?? [], [query.data]);
+
+  const [params] = useSearchParams();
+  const range = dashboardRange(params.get('range'));
+  const results = useQueries({
+    queries: rows.map((m) => analyticsOptions(m.id, range)),
+  });
+  const available = results.flatMap((q) => (q.isSuccess ? [q.data] : []));
+  const summary = aggregate(available);
+  const failed = results.filter((q) => q.isError).length;
+  const fetching = query.isFetching || results.some((q) => q.isFetching);
+  const byId = new Map(
+    rows.map((row, i) => {
+      const result = results[i];
+      const fallback = result.isError ? 'Unavailable' : 'Loading...';
+      return [
+        row.id,
+        {
+          uptime: result.isSuccess
+            ? formatUptime(uptime(result.data))
+            : fallback,
+          latency: result.isSuccess
+            ? formatLatency(result.data.averageLatencyMs)
+            : fallback,
+        },
+      ];
+    })
+  );
   const sortedRows = useMemo(
     () =>
       [...rows].sort(
@@ -201,6 +235,13 @@ export default function Dashboard() {
   }
 
   const hasError = !!visibleError;
+  const message = hasError
+    ? 'Unavailable'
+    : results.some((q) => q.isPending)
+      ? 'Loading...'
+      : failed && !available.length
+        ? 'Unavailable'
+        : null;
   const displayValue = (n: number) => (hasError ? '–' : n);
   const healthyPct = hasError
     ? 'Unavailable'
@@ -209,7 +250,7 @@ export default function Dashboard() {
       : 'No data';
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    <div className="flex min-h-full shrink-0 flex-col gap-3">
       {visibleError && (
         <div className="shrink-0">
           <ErrorState
@@ -221,6 +262,27 @@ export default function Dashboard() {
         </div>
       )}
 
+      {failed > 0 && (
+        <div
+          role="alert"
+          className="rounded-xl bg-amber-50 px-4 py-2 text-xs text-amber-900"
+        >
+          Analytics unavailable for {failed} of {rows.length} monitors.{' '}
+          {available.length
+            ? 'Uptime and response time totals are incomplete.'
+            : 'Totals are unavailable.'}{' '}
+          <button
+            className="font-bold underline"
+            onClick={() =>
+              results.forEach((q) => {
+                if (q.isError) void q.refetch();
+              })
+            }
+          >
+            Retry
+          </button>
+        </div>
+      )}
       {/* Row 1: 4 KPI Summary Cards */}
       <div className="grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
         <Link
@@ -296,7 +358,7 @@ export default function Dashboard() {
               Avg. Response Time
             </div>
             <div className="mt-0.5 text-[20px] font-extrabold text-[#11152c]">
-              {formatLatency(null)}
+              {message ?? formatLatency(summary.latency)}
             </div>
             <div className="mt-0.5 text-[10.5px] font-medium text-[#505575]">
               {hasError
@@ -308,7 +370,7 @@ export default function Dashboard() {
       </div>
 
       {/* Row 2: API Uptime + Monitors by Status / Recent Incidents */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="grid flex-1 grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         {/* API Uptime Card */}
         <section className="flex min-h-0 flex-col rounded-2xl border border-[#eceff9] bg-white p-4 shadow-[0_3px_14px_-8px_rgba(17,21,44,0.08)]">
           <div className="flex shrink-0 items-start justify-between gap-2">
@@ -318,54 +380,22 @@ export default function Dashboard() {
                 <Info className="h-3.5 w-3.5 text-[#8c92b8]" />
               </div>
               <div className="text-[22px] font-extrabold leading-tight tracking-[-0.03em] text-[#11152c]">
-                {formatUptime(null)}
+                {message ?? formatUptime(summary.uptime)}
               </div>
             </div>
-            <span
-              title="Analytics endpoint not available yet"
-              className="inline-flex items-center gap-1 rounded-xl border border-[#e4e7f4] bg-[#f8f8fc] px-2.5 py-1 text-[11.5px] font-medium text-[#505575]"
-            >
-              Uptime
-              <ChevronDown className="h-3 w-3 opacity-60" />
+            <span className="rounded-xl border border-[#e4e7f4] bg-[#f8f8fc] px-2.5 py-1 text-xs text-[#505575]">
+              Uptime ({range})
             </span>
           </div>
-
-          <div className="mt-3 flex min-h-0 flex-1 gap-2.5">
-            <div className="flex flex-col justify-between pb-5 text-[10px] font-medium text-[#666c8e]">
-              <span>100%</span>
-              <span>99.5%</span>
-              <span>99%</span>
-              <span>98.5%</span>
-              <span>98%</span>
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col">
-              <div className="flex min-h-[110px] flex-1 items-center justify-center rounded-xl border border-dashed border-[#dce0f2] bg-[linear-gradient(180deg,#faf9ff_0%,#f4f5fc_100%)] px-4 text-center">
-                <div>
-                  <p className="text-[12.5px] font-semibold text-[#11152c]">
-                    Historical uptime chart unavailable
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#505575]">
-                    Connect the backend analytics endpoint to plot uptime
-                    history.
-                  </p>
-                </div>
-              </div>
-              <div className="mt-1.5 flex shrink-0 justify-between text-[9.5px] font-medium text-[#666c8e]">
-                <span>12 AM</span>
-                <span>3 AM</span>
-                <span>6 AM</span>
-                <span>9 AM</span>
-                <span>12 PM</span>
-                <span>3 PM</span>
-                <span>6 PM</span>
-                <span>9 PM</span>
-              </div>
-            </div>
-          </div>
+          <UptimeChart
+            points={summary.points}
+            range={range}
+            message={message}
+          />
         </section>
 
         {/* Right Stack: Monitors by Status + Recent Incidents */}
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="flex flex-col gap-3">
           <section className="flex flex-1 flex-col justify-between rounded-2xl border border-[#eceff9] bg-white p-5 shadow-[0_3px_14px_-8px_rgba(17,21,44,0.08)]">
             <div className="flex items-center justify-between">
               <div>
@@ -386,7 +416,7 @@ export default function Dashboard() {
 
             <div className="my-auto flex items-center gap-6 py-3">
               <DonutChart
-                total={hasError ? 0 : rows.length}
+                total={hasError ? null : rows.length}
                 healthy={hasError ? 0 : healthyCount}
                 down={hasError ? 0 : downCount}
                 paused={hasError ? 0 : pausedCount}
@@ -420,7 +450,9 @@ export default function Dashboard() {
                     className="flex items-center justify-between rounded-lg bg-[#f7f8fd] px-3 py-1.5"
                   >
                     <span className="inline-flex items-center gap-2 font-medium text-[#505575]">
-                      <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} />
+                      <span
+                        className={`h-2.5 w-2.5 rounded-full ${item.dot}`}
+                      />
                       {item.label}
                     </span>
                     <strong className="font-bold text-[#11152c]">
@@ -445,10 +477,7 @@ export default function Dashboard() {
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
-            <p className="mt-2 rounded-xl border border-dashed border-[#dce0f2] bg-[#f8f8fd] px-3 py-2.5 text-[12px] text-[#505575]">
-              Incident history is not available yet (no{' '}
-              <code className="text-[11px]">/incidents</code> endpoint).
-            </p>
+            <RecentIncidents rows={rows} />
           </section>
         </div>
       </div>
@@ -461,17 +490,20 @@ export default function Dashboard() {
               <h2 className="text-[14.5px] font-bold text-[#11152c]">
                 Monitors Overview
               </h2>
-              <RefreshIndicator active={query.isFetching && !query.isLoading} />
+              <RefreshIndicator active={fetching && !query.isLoading} />
             </div>
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                disabled={query.isFetching}
-                onClick={() => void query.refetch()}
+                disabled={fetching}
+                onClick={() => {
+                  void query.refetch();
+                  results.forEach((q) => void q.refetch());
+                }}
                 className="inline-flex items-center gap-1 rounded-lg border border-[#e4e7f4] bg-[#f8f8fc] px-2 py-0.5 text-[11.5px] font-medium text-[#505575] transition hover:text-[#7545ef] disabled:opacity-50"
               >
                 <RefreshCw
-                  className={`h-3 w-3 ${query.isFetching ? 'animate-spin' : ''}`}
+                  className={`h-3 w-3 ${fetching ? 'animate-spin' : ''}`}
                 />
                 Refresh
               </button>
@@ -546,10 +578,10 @@ export default function Dashboard() {
                         <StatusPill status={m.status} />
                       </td>
                       <td className="px-3 py-2 font-medium text-[#505575]">
-                        {formatUptime(null)}
+                        {byId.get(m.id)?.uptime}
                       </td>
                       <td className="px-3 py-2 font-medium text-[#505575]">
-                        {formatLatency(null)}
+                        {byId.get(m.id)?.latency}
                       </td>
                       <td className="px-3 py-2 text-[#505575]">{m.checked}</td>
                       <td className="px-2 py-2 text-right">

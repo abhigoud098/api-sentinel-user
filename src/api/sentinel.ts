@@ -12,6 +12,7 @@ import type {
   Upload,
   Monitor,
   MonitorInput,
+  Incident,
   MonitorAnalytics,
   AnalyticsRange,
   Check,
@@ -99,6 +100,8 @@ export const api = {
     call<void>('PATCH', '/users/' + id, data),
   setUserStatus: (id: number, status: User['status']) =>
     call<Success>('POST', '/users/' + id + '/' + status),
+  recentIncidents: (signal?: AbortSignal) =>
+    call<Incident[]>('GET', '/incidents?limit=5', undefined, signal),
   monitors: (page = 1, limit = 20, signal?: AbortSignal) =>
     call<Monitor[]>(
       'GET',
