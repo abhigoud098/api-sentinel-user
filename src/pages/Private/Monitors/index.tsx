@@ -1,4 +1,3 @@
-import { storeDetails } from '../MonitorForm/details';
 import {
   Funnel,
   Layers,
@@ -115,7 +114,6 @@ export default function Monitors() {
     mutationFn: (m: Monitor) => api.deleteMonitor(Number(m.id)),
     onSuccess: (_data, m) => {
       updateMonitor(client, m.id);
-      storeDetails(m.id);
       setDeleteTarget(null);
       useMonitorStore.setState({ notice: 'Monitor deleted.' });
     },

@@ -12,7 +12,11 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import Monitors from '../Monitors';
-import { readDetails, storeDetails } from './details';
+import {
+  monitorEnvironments,
+  monitorTypes,
+  type MonitorDetails,
+} from '@/api/contracts';
 import './wizard.css';
 import { useRef, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -31,7 +35,8 @@ import { useMonitorStore } from '@/stores/useMonitorStore';
 import { usePreferencesStore } from '@/stores/usePreferencesStore';
 import { ApiError } from '@/utils/api-error.utils';
 
-interface MonitorFormValues {
+interface MonitorFormValues extends Omit<MonitorDetails, 'description'> {
+  description: string;
   name: string;
   url: string;
   method: 'GET' | 'HEAD';
@@ -77,17 +82,12 @@ function Editor({ m }: { m?: Monitor }) {
   const [advanced, setAdvanced] = useState(false);
   const [saved, setSaved] = useState<{
     name: string;
-    stored: boolean;
+
     check?: Check;
     error?: string;
   }>();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [initialDetails] = useState(() => readDetails(id));
-  const [details, setDetails] = useState(initialDetails);
   const [tag, setTag] = useState('');
-  const tags = Array.from(
-    new Set([...details.tags, tag.trim()].filter(Boolean))
-  );
   const close = () => {
     if (!dirty || window.confirm('Discard unsaved monitor changes?'))
       navigate('/monitors', { replace: true });
@@ -98,26 +98,16 @@ function Editor({ m }: { m?: Monitor }) {
     return () => el.close();
   }, []);
 
-  function addTag() {
-    if (tag.trim()) {
-      setDetails({ ...details, tags });
-      setTag('');
-    }
-  }
-  function finish(monitorId: string) {
-    const saved = storeDetails(monitorId, { ...details, tags });
-    if (!saved)
-      useMonitorStore.setState({
-        notice: 'Monitor saved. Browser details could not be stored.',
-      });
-    navigate('/monitors', { replace: true });
-  }
   const [submitError, setSubmitError] = useState('');
 
   const initialValues = useMemo<MonitorFormValues>(
     () =>
       m
         ? {
+            environment: m.environment ?? 'Production',
+            type: m.type ?? 'REST API',
+            tags: m.tags ?? [],
+            description: m.description ?? '',
             name: m.name,
             url: m.url,
             method: m.method === 'HEAD' ? 'HEAD' : 'GET',
@@ -128,6 +118,10 @@ function Editor({ m }: { m?: Monitor }) {
             failureThreshold: m.threshold,
           }
         : {
+            environment: 'Production',
+            type: 'REST API',
+            tags: [],
+            description: '',
             name: '',
             url: '',
             method: 'GET',
@@ -143,6 +137,7 @@ function Editor({ m }: { m?: Monitor }) {
   const {
     reset,
     register,
+    setValue,
 
     handleSubmit,
     watch,
@@ -161,6 +156,18 @@ function Editor({ m }: { m?: Monitor }) {
       if (
         typeof input?.name !== 'string' ||
         typeof input.url !== 'string' ||
+        (input.environment !== undefined &&
+          !monitorEnvironments.includes(input.environment)) ||
+        (input.type !== undefined && !monitorTypes.includes(input.type)) ||
+        (input.tags !== undefined &&
+          (!Array.isArray(input.tags) ||
+            input.tags.length > 10 ||
+            input.tags.some(
+              (t: unknown) => typeof t !== 'string' || t.length > 30
+            ))) ||
+        (input.description != null &&
+          (typeof input.description !== 'string' ||
+            input.description.length > 200)) ||
         !['HEAD', 'GET', undefined].includes(input.method)
       )
         throw Error();
@@ -176,6 +183,10 @@ function Editor({ m }: { m?: Monitor }) {
       }
       reset(
         {
+          environment: input.environment ?? 'Production',
+          type: input.type ?? 'REST API',
+          tags: input.tags ?? [],
+          description: input.description ?? '',
           name: input.name,
           url: input.url,
           method: input.method ?? 'GET',
@@ -188,6 +199,7 @@ function Editor({ m }: { m?: Monitor }) {
         { keepDefaultValues: true }
       );
 
+      setTag('');
       setImportError('');
     } catch {
       setImportError(
@@ -196,10 +208,16 @@ function Editor({ m }: { m?: Monitor }) {
     }
   }
   const watched = watch();
-  const dirty =
-    !saved &&
-    (isDirty ||
-      JSON.stringify({ ...details, tags }) !== JSON.stringify(initialDetails));
+  const tags =
+    tag.trim() && !watched.tags.includes(tag.trim())
+      ? [...watched.tags, tag.trim()]
+      : watched.tags;
+  function addTag() {
+    if (tags.length > 10 || tag.trim().length > 30) return;
+    setValue('tags', tags, { shouldDirty: true });
+    setTag('');
+  }
+  const dirty = !saved && (isDirty || !!tag.trim());
 
   useEffect(() => {
     if (!dirty) return;
@@ -212,6 +230,10 @@ function Editor({ m }: { m?: Monitor }) {
   }, [dirty]);
 
   const toPayload = (v: MonitorFormValues): MonitorInput => ({
+    environment: v.environment,
+    type: v.type,
+    tags: v.tags,
+    description: v.description.trim() ? v.description : null,
     name: v.name.trim(),
     url: v.url.trim(),
     method: v.method,
@@ -232,7 +254,6 @@ function Editor({ m }: { m?: Monitor }) {
       if (!id) {
         const initial = {
           name: result.name,
-          stored: storeDetails(String(result.id), { ...details, tags }),
         };
         setSaved(initial);
         try {
@@ -258,10 +279,25 @@ function Editor({ m }: { m?: Monitor }) {
             ? 'Endpoint changed. Status pending until the next check.'
             : 'Monitor updated.',
       });
-      finish(String(result.id));
+      navigate('/monitors', { replace: true });
     },
     onError: (err) => {
       if (err instanceof ApiError && err.type === 'cancelled') return;
+      if (
+        err instanceof ApiError &&
+        err.statusCode === 400 &&
+        (err.fieldErrors?.url ||
+          /private|restricted|localhost|blocked|public (?:ip|url)|dns/i.test(
+            err.message
+          ))
+      ) {
+        setError(
+          'url',
+          { message: err.fieldErrors?.url?.[0] || err.message },
+          { shouldFocus: true }
+        );
+        return;
+      }
       if (err instanceof ApiError && err.fieldErrors) {
         Object.entries(err.fieldErrors).forEach(([field, msgs]) => {
           const msg = msgs[0];
@@ -306,17 +342,32 @@ function Editor({ m }: { m?: Monitor }) {
       );
       return;
     }
-    const next = toPayload(values);
+    if (
+      tags.length > 10 ||
+      tags.some((t) => t.length > 30) ||
+      values.description.length > 200
+    ) {
+      setAdvanced(true);
+      setSubmitError(
+        'Use up to 10 tags of 30 characters each and a description of up to 200 characters.'
+      );
+      return;
+    }
+    const next = toPayload({ ...values, tags });
     if (m) {
       const prev = toPayload(initialValues);
       const diff: Partial<MonitorInput> = {};
       (Object.keys(next) as (keyof MonitorInput)[]).forEach((key) => {
-        if (next[key] !== prev[key]) {
+        if (
+          key === 'tags'
+            ? JSON.stringify(next.tags) !== JSON.stringify(prev.tags)
+            : next[key] !== prev[key]
+        ) {
           (diff as Record<string, unknown>)[key] = next[key];
         }
       });
       if (!Object.keys(diff).length) {
-        finish(m.id);
+        navigate('/monitors', { replace: true });
         return;
       }
       save.mutate(diff);
@@ -417,7 +468,6 @@ function Editor({ m }: { m?: Monitor }) {
             <div className="check-result" role="status">
               <h2>Monitor saved</h2>
               <p>{saved.name}</p>
-              {!saved.stored && <p>Browser-only details could not be saved.</p>}
               {saved.check ? (
                 <>
                   <strong>
@@ -524,15 +574,18 @@ function Editor({ m }: { m?: Monitor }) {
                           Tags <b>(optional)</b>
                         </label>
                         <div className="wizard-tags">
-                          {details.tags.map((t) => (
+                          {watched.tags.map((t, i) => (
                             <button
                               type="button"
-                              key={t}
+                              key={i}
                               onClick={() =>
-                                setDetails({
-                                  ...details,
-                                  tags: details.tags.filter((v) => v !== t),
-                                })
+                                setValue(
+                                  'tags',
+                                  watched.tags.filter(
+                                    (_, index) => index !== i
+                                  ),
+                                  { shouldDirty: true }
+                                )
                               }
                             >
                               {t}
@@ -541,6 +594,7 @@ function Editor({ m }: { m?: Monitor }) {
                           ))}
                           <input
                             id="new-tag"
+                            disabled={watched.tags.length >= 10}
                             value={tag}
                             maxLength={30}
                             onChange={(e) => setTag(e.target.value)}
@@ -551,7 +605,11 @@ function Editor({ m }: { m?: Monitor }) {
                                 addTag();
                               }
                             }}
-                            placeholder="Add tag..."
+                            placeholder={
+                              watched.tags.length >= 10
+                                ? '10 tags max'
+                                : 'Add tag...'
+                            }
                           />
                         </div>
                       </div>
@@ -597,21 +655,9 @@ function Editor({ m }: { m?: Monitor }) {
                         Environment
                         <span>
                           <Layers />
-                          <select
-                            value={details.environment}
-                            onChange={(e) =>
-                              setDetails({
-                                ...details,
-                                environment: e.target.value,
-                              })
-                            }
-                          >
-                            {[
-                              'Production',
-                              'Staging',
-                              'Development',
-                              'Testing',
-                            ].map((v) => (
+                          <select {...register('environment')}>
+                            {' '}
+                            {monitorEnvironments.map((v) => (
                               <option key={v}>{v}</option>
                             ))}
                           </select>
@@ -621,17 +667,11 @@ function Editor({ m }: { m?: Monitor }) {
                         API Type
                         <span>
                           <CodeXml />
-                          <select
-                            value={details.type}
-                            onChange={(e) =>
-                              setDetails({ ...details, type: e.target.value })
-                            }
-                          >
-                            {['REST API', 'GraphQL', 'Website', 'Other'].map(
-                              (v) => (
-                                <option key={v}>{v}</option>
-                              )
-                            )}
+                          <select {...register('type')}>
+                            {' '}
+                            {monitorTypes.map((v) => (
+                              <option key={v}>{v}</option>
+                            ))}
                           </select>
                         </span>
                       </label>
@@ -643,18 +683,12 @@ function Editor({ m }: { m?: Monitor }) {
                         <textarea
                           maxLength={200}
                           placeholder="e.g. Monitors the user service health and response time."
-                          value={details.description}
-                          onChange={(e) =>
-                            setDetails({
-                              ...details,
-                              description: e.target.value,
-                            })
-                          }
+                          {...register('description')}
                         />
                       </span>
                     </label>
                     <p className="text-right">
-                      {details.description.length} / 200
+                      {watched.description.length} / 200
                     </p>
                   </div>
                 </fieldset>{' '}
@@ -680,24 +714,21 @@ function Editor({ m }: { m?: Monitor }) {
                       </div>
                       <div className="wizard-row">
                         <Layers /> Environment
-                        <strong>{details.environment}</strong>
+                        <strong>{watched.environment}</strong>
                       </div>
                       <div className="wizard-row">
-                        <CodeXml /> Type<strong>{details.type}</strong>
+                        <CodeXml /> Type<strong>{watched.type}</strong>
                       </div>
                       <div className="wizard-row">
                         <Tag /> Tags
                         <strong>
                           {tags.length
-                            ? tags.map((t) => <b key={t}>{t}</b>)
+                            ? tags.map((t, i) => <b key={i}>{t}</b>)
                             : 'None'}
                         </strong>
                       </div>
                     </div>
-                    <p>
-                      Environment, type, tags and description are saved only in
-                      this browser.
-                    </p>
+                    {watched.description && <p>{watched.description}</p>}
                   </div>
                   <div className="wizard-tip">
                     <Info size={18} />

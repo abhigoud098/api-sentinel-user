@@ -56,7 +56,25 @@ export type UserEdit = AdminEdit & {
   mobile?: string;
   country?: string;
 };
-export type MonitorInput = {
+export const monitorEnvironments = [
+  'Production',
+  'Staging',
+  'Development',
+  'Testing',
+] as const;
+export const monitorTypes = [
+  'REST API',
+  'GraphQL',
+  'Website',
+  'Other',
+] as const;
+export type MonitorDetails = {
+  environment: (typeof monitorEnvironments)[number];
+  type: (typeof monitorTypes)[number];
+  tags: string[];
+  description: string | null;
+};
+export type MonitorInput = Partial<MonitorDetails> & {
   name: string;
   url: string;
   method?: 'GET' | 'HEAD';
