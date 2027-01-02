@@ -12,7 +12,7 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
   { to: ROUTES.DASHBOARD, label: 'Dashboard', enabled: true },
   { to: ROUTES.MONITORS, label: 'Monitoring', enabled: true },
   { to: ROUTES.INCIDENTS, label: 'Incidents', enabled: true },
-  { to: ROUTES.AGENTS, label: 'Agents', enabled: true },
+  { to: ROUTES.AGENTS, label: 'AI Agent', enabled: true },
   { to: ROUTES.NOTIFICATIONS, label: 'Alerts', enabled: true },
   { to: ROUTES.SETTINGS, label: 'Settings', enabled: true },
   { to: ROUTES.PROFILE, label: 'Profile', enabled: false },
