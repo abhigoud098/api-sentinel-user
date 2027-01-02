@@ -385,9 +385,9 @@ body {
   font-size: 0.875rem;
 }
 
-.sentinel input:focus,
-.sentinel select:focus,
-.sentinel textarea:focus {
+html:not([data-pointer-focus]) .sentinel input:focus,
+html:not([data-pointer-focus]) .sentinel select:focus,
+html:not([data-pointer-focus]) .sentinel textarea:focus {
   outline: 2px solid var(--saas-accent);
   outline-offset: 1px;
   border-color: var(--saas-accent);
@@ -423,4 +423,9 @@ body {
 
 .sentinel tbody tr:hover td {
   background: var(--saas-surface-muted);
+}
+
+html[data-pointer-focus] :is(input, select, textarea, [data-custom-select]):focus {
+  outline: none;
+  --tw-ring-shadow: 0 0 #0000;
 }

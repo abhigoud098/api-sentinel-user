@@ -1,3 +1,5 @@
+import { useDropdown } from '@/hooks/useDropdown';
+import { useIncidents } from '@/hooks/useIncidents';
 import { dashboardRange } from '@/hooks/useMonitors';
 import { useEffect, useState } from 'react';
 import {
@@ -79,17 +81,31 @@ function getInitials(
 
 export default function DashboardLayout() {
   const [open, setOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [rangeOpen, setRangeOpen] = useState(false);
+  const { open: menuOpen, setOpen: setMenuOpen, ref: menuRef } = useDropdown();
+  const {
+    open: rangeOpen,
+    setOpen: setRangeOpen,
+    ref: rangeRef,
+  } = useDropdown();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, userType, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  const selectedRange = dashboardRange(searchParams.get('range'));
+  const isIncidents = pathname.replace(/\/+$/, '') === ROUTES.INCIDENTS;
+  const incidentList = useIncidents(userType === 'user');
+  const openCount = incidentList.data?.filter(
+    (item) => item.status === 'OPEN'
+  ).length;
+  const options = isIncidents
+    ? [...RANGE_OPTIONS, { value: 'all', label: 'All' }]
+    : RANGE_OPTIONS;
+  const selectedRange = isIncidents
+    ? (searchParams.get('range') ?? 'all')
+    : dashboardRange(searchParams.get('range'));
   const activeRangeLabel =
-    RANGE_OPTIONS.find((r) => r.value === selectedRange)?.label ??
-    'Last 24 Hours';
+    options.find((r) => r.value === selectedRange)?.label ??
+    (isIncidents ? 'All' : 'Last 24 Hours');
 
   const notice = useMonitorStore((s) => s.notice);
   const navItems = getNavItemsForRole(userType);
@@ -99,7 +115,7 @@ export default function DashboardLayout() {
     setMenuOpen(false);
     setRangeOpen(false);
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, setMenuOpen, setRangeOpen]);
 
   useEffect(() => {
     if (!notice) return;
@@ -111,17 +127,15 @@ export default function DashboardLayout() {
   }, [notice]);
 
   useEffect(() => {
-    if (!open && !menuOpen && !rangeOpen) return;
+    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
-        setMenuOpen(false);
-        setRangeOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, menuOpen, rangeOpen]);
+  }, [open]);
 
   const segments = pathname.split('/').filter(Boolean);
   const pageTitle =
@@ -136,7 +150,11 @@ export default function DashboardLayout() {
   return (
     <div
       className={`flex min-h-screen bg-[#f4f5fc] text-[#11152c] ${
-        isDashboard ? 'lg:h-screen lg:overflow-hidden' : ''
+        isDashboard
+          ? 'lg:h-screen lg:overflow-hidden'
+          : isIncidents
+            ? 'inc-layout'
+            : ''
       }`}
       style={{
         colorScheme: 'light',
@@ -211,6 +229,11 @@ export default function DashboardLayout() {
                   strokeWidth={1.9}
                 />
                 <span>{item.label}</span>
+                {item.to === ROUTES.INCIDENTS && openCount != null && (
+                  <span className="ml-auto rounded-full bg-violet-100 px-2 py-0.5 font-bold text-violet-700">
+                    {openCount}
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -261,18 +284,20 @@ export default function DashboardLayout() {
                     next.delete('page');
                     setSearchParams(next, { replace: true });
                   }}
-                  className="h-8! w-full rounded-[9px]! border! border-[#dbdcf6]! bg-white/70! pr-2! pl-9! text-xs! text-[#30365e]! placeholder:text-[#505575] focus:border-violet-400!"
+                  className="h-8! w-full rounded-[9px]! border! border-[#dbdcf6]! bg-white/70! pr-2! pl-9! text-xs! text-[#30365e]! placeholder:text-[#505575]"
                 />
               </div>
             ) : (
               <div>
-                {isDashboard ? (
+                {isDashboard || isIncidents ? (
                   <>
                     <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.03em] text-[#11152c]">
-                      Dashboard
+                      {isIncidents ? 'Incidents' : 'Dashboard'}
                     </h1>
                     <p className="text-[12px] text-[#505575]">
-                      Real-time health and performance of your APIs
+                      {isIncidents
+                        ? 'Monitor, investigate, and resolve API incidents in real time.'
+                        : 'Real-time health and performance of your APIs'}
                     </p>
                   </>
                 ) : (
@@ -317,8 +342,8 @@ export default function DashboardLayout() {
                 </Link>
               </div>
             )}
-            {isDashboard && (
-              <div className="relative">
+            {(isDashboard || isIncidents) && (
+              <div ref={rangeRef} className="relative">
                 <button
                   type="button"
                   aria-expanded={rangeOpen}
@@ -340,7 +365,7 @@ export default function DashboardLayout() {
                     aria-label="Time range"
                     className="absolute right-0 z-30 mt-2 w-44 rounded-xl border border-[#e2e5f5] bg-white p-1.5 shadow-[0_14px_34px_-10px_rgba(17,21,44,0.18)]"
                   >
-                    {RANGE_OPTIONS.map((option) => {
+                    {options.map((option) => {
                       const active = option.value === selectedRange;
                       return (
                         <button
@@ -351,6 +376,7 @@ export default function DashboardLayout() {
                           onClick={() => {
                             const next = new URLSearchParams(searchParams);
                             next.set('range', option.value);
+                            if (isIncidents) next.delete('page');
                             setSearchParams(next, { replace: true });
                             setRangeOpen(false);
                           }}
@@ -370,7 +396,16 @@ export default function DashboardLayout() {
               </div>
             )}
 
-            <div className="relative">
+            {isIncidents && (
+              <Link
+                to={ROUTES.NOTIFICATIONS}
+                aria-label="Notifications"
+                className="grid size-10 place-items-center rounded-full border border-violet-100 bg-white shadow-sm"
+              >
+                <Bell size={19} />
+              </Link>
+            )}
+            <div ref={menuRef} className="relative">
               <button
                 type="button"
                 aria-expanded={menuOpen}

@@ -8,6 +8,7 @@ import {
   Info,
   Tag,
   FileText,
+  Upload,
   Mail,
   ChevronDown,
 } from 'lucide-react';
@@ -150,6 +151,7 @@ function Editor({ m }: { m?: Monitor }) {
 
   const [params] = useSearchParams();
   const [importError, setImportError] = useState('');
+  const [fileName, setFileName] = useState('');
   async function importFile(file: File) {
     try {
       const input = JSON.parse(await file.text());
@@ -503,14 +505,32 @@ function Editor({ m }: { m?: Monitor }) {
                     {!id && params.get('import') === 'json' && (
                       <label>
                         Import a monitor JSON file
-                        <input
-                          type="file"
-                          accept=".json,application/json"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) void importFile(file);
-                          }}
-                        />
+                        <span className="monitor-file-picker">
+                          <span
+                            className="monitor-file-button"
+                            aria-hidden="true"
+                          >
+                            <Upload /> Choose JSON file
+                          </span>
+                          <span
+                            className="truncate"
+                            title={fileName}
+                            aria-live="polite"
+                          >
+                            {fileName || 'No file selected'}
+                          </span>
+                          <input
+                            type="file"
+                            aria-label="Choose JSON file"
+                            accept=".json,application/json"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              setFileName(file.name);
+                              void importFile(file);
+                            }}
+                          />
+                        </span>
                         {importError && (
                           <small role="alert">{importError}</small>
                         )}

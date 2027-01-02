@@ -142,10 +142,54 @@ body:has(.monitor-wizard[open]) {
   font-size: 12px;
   font-weight: 500;
 }
-.wizard-fields :is(input, select, textarea):focus,
-.wizard-tags:focus-within {
+html:not([data-pointer-focus])
+  .wizard-fields
+  :is(input, select, textarea):focus,
+html:not([data-pointer-focus]) .wizard-tags:focus-within {
   outline: 2px solid #8252fd55;
   border-color: #7741fa;
+}
+.wizard-fields label > .monitor-file-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px dashed #ad99f7;
+  border-radius: 10px;
+  background: #f5f2ff;
+  color: #505575;
+  font-weight: 500;
+}
+.monitor-file-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  border-radius: 8px;
+  background: linear-gradient(120deg, #8246fa, #5722ec);
+  color: white;
+  font-weight: 600;
+}
+.wizard-fields .monitor-file-button svg {
+  position: static;
+  color: inherit;
+}
+.monitor-file-picker:hover .monitor-file-button {
+  filter: brightness(0.93);
+}
+.wizard-fields .monitor-file-picker input[type='file'] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+html:not([data-pointer-focus]) .monitor-file-picker:focus-within {
+  outline: 2px solid #7342ef;
+  outline-offset: 2px;
 }
 .wizard-fields span :is(input, select, textarea) {
   padding-left: 38px;
