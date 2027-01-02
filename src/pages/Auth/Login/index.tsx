@@ -51,7 +51,7 @@ function GoogleIcon() {
 }
 
 const INPUT_CLASS =
-  'h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] pl-11 pr-4 text-[14px] text-[#11152c] placeholder:text-[#868cae] transition focus:border-[#7545ef] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15';
+  'h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] pl-11 pr-4 text-[14px] text-[#11152c] placeholder:text-[#868cae] transition focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15';
 
 export default function Login(): JSX.Element {
   const navigate = useNavigate();

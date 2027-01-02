@@ -64,7 +64,7 @@ function extractOtpRetryHint(meta: unknown): string | null {
 }
 
 const INPUT_CLASS =
-  'h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] pl-11 pr-4 text-[14px] text-[#11152c] placeholder:text-[#868cae] transition focus:border-[#7545ef] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15';
+  'h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] pl-11 pr-4 text-[14px] text-[#11152c] placeholder:text-[#868cae] transition focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15';
 
 export default function Signup(): JSX.Element {
   const navigate = useNavigate();
@@ -442,7 +442,7 @@ export default function Signup(): JSX.Element {
                   autoComplete="given-name"
                   placeholder="Alex"
                   aria-invalid={!!errors.firstname}
-                  className="h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] px-3.5 text-[14px] text-[#11152c] placeholder:text-[#868cae] focus:border-[#7545ef] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15"
+                  className="h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] px-3.5 text-[14px] text-[#11152c] placeholder:text-[#868cae] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15"
                   {...register('firstname', {
                     required: 'First name is required.',
                     validate: (v) =>
@@ -467,7 +467,7 @@ export default function Signup(): JSX.Element {
                   autoComplete="family-name"
                   placeholder="Gouda"
                   aria-invalid={!!errors.lastname}
-                  className="h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] px-3.5 text-[14px] text-[#11152c] placeholder:text-[#868cae] focus:border-[#7545ef] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15"
+                  className="h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] px-3.5 text-[14px] text-[#11152c] placeholder:text-[#868cae] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15"
                   {...register('lastname', {
                     required: 'Last name is required.',
                     validate: (v) =>
@@ -494,7 +494,7 @@ export default function Signup(): JSX.Element {
                 maxLength={2}
                 placeholder="IN"
                 aria-invalid={!!errors.country}
-                className="h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] px-3.5 text-[14px] text-[#11152c] placeholder:text-[#868cae] focus:border-[#7545ef] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15"
+                className="h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] px-3.5 text-[14px] text-[#11152c] placeholder:text-[#868cae] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15"
                 {...register('country', {
                   required: 'Country code is required.',
                   pattern: {
@@ -557,7 +557,7 @@ export default function Signup(): JSX.Element {
                 autoComplete="one-time-code"
                 placeholder="123456"
                 aria-invalid={!!errors.emailVerificationCode}
-                className="h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] px-3.5 text-center text-[18px] font-semibold tracking-[0.25em] text-[#11152c] placeholder:tracking-normal placeholder:text-[#868cae] focus:border-[#7545ef] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15"
+                className="h-[46px] w-full rounded-xl border border-[#dce0f2] bg-[#f8f8fc] px-3.5 text-center text-[18px] font-semibold tracking-[0.25em] text-[#11152c] placeholder:tracking-normal placeholder:text-[#868cae] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#7545ef]/15"
                 {...register('emailVerificationCode', {
                   required: 'Verification code is required.',
                   pattern: {

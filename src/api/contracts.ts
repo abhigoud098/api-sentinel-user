@@ -148,4 +148,33 @@ export type Incident = {
   status: 'OPEN' | 'RESOLVED';
   startedAt: string;
   durationSeconds: number | null;
+
+  resolvedAt: string | null;
+  resolvedByCheckId: number | null;
+  failureCount: number;
+  lastErrorType: Check['errorType'];
+  createdAt: string;
+  updatedAt: string;
+};
+export type IncidentAnalysis = {
+  id: number;
+  status: 'PENDING' | 'COMPLETED' | 'FAILED';
+  summary: string | null;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | null;
+  possibleCauses: string[] | null;
+  investigationSteps: string[] | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+export type IncidentDetail = Incident & {
+  latestAnalysis: IncidentAnalysis | null;
+  events: {
+    type: 'OPENED' | 'CHECK_FAILED' | 'RECOVERED';
+    timestamp: string;
+    checkId?: number | null;
+    statusCode?: number | null;
+    responseTimeMs?: number | null;
+    errorType?: Check['errorType'];
+  }[];
 };
