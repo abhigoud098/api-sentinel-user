@@ -1,4 +1,5 @@
-﻿import { it, vi, expect, beforeEach, afterEach } from 'vitest';
+import { ApiError } from '@/utils/api-error.utils';
+import { it, vi, expect, beforeEach, afterEach } from 'vitest';
 import {
   render,
   screen,
@@ -21,6 +22,10 @@ vi.mock('@/api/sentinel', () => ({
   },
 }));
 const input = {
+  environment: 'Production',
+  type: 'REST API',
+  tags: [] as string[],
+  description: null,
   name: 'Example',
   url: 'https://example.com',
   method: 'GET',
@@ -192,3 +197,90 @@ it.each(['example.org', '172.32.0.1', '[2606:4700::1111]'])(
     expect(validateEndpoint('https://' + host)).toBe(true);
   }
 );
+
+it('sends API details on create and limits tags to ten', async () => {
+  vi.mocked(api.checkNow).mockRejectedValue(new Error('Timeout'));
+  open();
+  fill();
+  fireEvent.click(screen.getByText('Advanced'));
+  fireEvent.change(screen.getByLabelText(/Environment/), {
+    target: { value: 'Testing' },
+  });
+  fireEvent.change(screen.getByLabelText(/API Type/), {
+    target: { value: 'Website' },
+  });
+  const description = screen.getByLabelText(/Description/);
+  expect(description).toHaveAttribute('maxlength', '200');
+  fireEvent.change(description, { target: { value: 'Health probe' } });
+  const tag = screen.getByLabelText(/Tags/);
+  expect(tag).toHaveAttribute('maxlength', '30');
+  const tags = Array.from({ length: 10 }, (_, i) => 'tag' + i);
+  for (const value of tags) {
+    fireEvent.change(tag, { target: { value } });
+    fireEvent.keyDown(tag, { key: 'Enter' });
+  }
+  expect(tag).toBeDisabled();
+  create();
+  await screen.findByText('Monitor saved');
+  expect(api.createMonitor).toHaveBeenCalledWith({
+    ...input,
+    environment: 'Testing',
+    type: 'Website',
+    tags,
+    description: 'Health probe',
+  });
+});
+it('loads details from the API and clears tags and description on edit', async () => {
+  localStorage.setItem(
+    'sentinel:monitor:1:42',
+    JSON.stringify({
+      environment: 'Development',
+      type: 'Other',
+      tags: ['legacy'],
+      description: 'Old',
+    })
+  );
+  vi.mocked(api.monitor).mockResolvedValue({
+    ...monitor,
+    environment: 'Staging',
+    type: 'GraphQL',
+    tags: ['orders'],
+    description: 'Orders API',
+  });
+  vi.mocked(api.editMonitor).mockResolvedValue(monitor);
+  open(true);
+  fireEvent.click(await screen.findByText('Advanced'));
+  const environment = screen.getByLabelText(/Environment/);
+  const type = screen.getByLabelText(/API Type/);
+  const description = screen.getByLabelText(/Description/);
+  expect(environment).toHaveValue('Staging');
+  expect(type).toHaveValue('GraphQL');
+  expect(description).toHaveValue('Orders API');
+  fireEvent.change(environment, { target: { value: 'Production' } });
+  fireEvent.change(type, { target: { value: 'REST API' } });
+  fireEvent.change(description, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'orders' }));
+  fireEvent.click(screen.getByText('Save Changes'));
+  await screen.findByText('Closed');
+  expect(api.editMonitor).toHaveBeenCalledWith(42, {
+    environment: 'Production',
+    type: 'REST API',
+    tags: [],
+    description: null,
+  });
+});
+it('shows a private URL rejection from the server beside the URL', async () => {
+  const message =
+    'Use a public HTTP or HTTPS URL without credentials. Localhost, private and restricted addresses are blocked.';
+  vi.mocked(api.createMonitor).mockRejectedValue(
+    new ApiError('http', message, { statusCode: 400 })
+  );
+  open();
+  fill();
+  create();
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(
+    screen.getByLabelText(/API Endpoint/).closest('label')
+  ).toHaveTextContent(message);
+  expect(api.checkNow).not.toHaveBeenCalled();
+});

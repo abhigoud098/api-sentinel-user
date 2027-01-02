@@ -241,6 +241,10 @@ function View({
         <section className="panel pad config">
           <h2>Configuration</h2>
           {[
+            ['Environment', record.environment],
+            ['API Type', record.type],
+            ['Tags', record.tags?.join(', ') || 'None'],
+            ['Description', record.description || 'None'],
             ['Method', m.method],
             ['Interval', record.intervalSeconds + ' seconds'],
             ['Timeout', m.timeout + ' ms'],
@@ -250,7 +254,7 @@ function View({
           ].map(([k, v]) => (
             <p key={k} className="between">
               {k}
-              <span>{v}</span>
+              <span className="min-w-0 text-right break-words">{v}</span>
             </p>
           ))}
           <p className="between">
